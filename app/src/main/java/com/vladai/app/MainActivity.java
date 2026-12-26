@@ -85,16 +85,17 @@ public class MainActivity extends Activity {
  else if(dialogue.isFollowUp(s)) reply=dialogue.expandPrevious();
  else { String query=s; reply=facts.get(s); if(reply==null)reply=answers.match(query); if(reply==null)reply=learned.find(query); if(reply==null)reply=concepts.find(query); if(reply==null)reply=knowledge.search(query);
   if(isSmallTalk(s)) reply=new Reasoning(learned,knowledge,facts,answers).respond(s);
-  if(reply==null && languageModelV2!=null && s.startsWith("/модель2 ")){
-   final String question=s.substring(9).trim();
-   append("Ты: "+question+"\\nVladAI: Генерирую BPE-моделью v2 на устройстве…");
+  if(reply==null && languageModelV2!=null && (s.startsWith("/модель2 ") || !s.startsWith("/"))){
+   final String question=s.startsWith("/модель2 ")?s.substring(9).trim():s;
+   final String prompt=dialogue.recentContext()+"Ты: "+question+"\nVladAI:";
+   append("Ты: "+question+"\nVladAI: Формирую ответ локальной моделью…");
    send.setEnabled(false);
    new Thread(()->{
     String generated;
-    try{generated=languageModelV2.generate("Ты: "+question+"\\nVladAI:",120,0.75f,40);}
+    try{generated=languageModelV2.generate(prompt,48,0.72f,24);}
     catch(Exception e){generated="Ошибка BPE-модели v2: "+e.getMessage();}
-    final String answer=generated.isEmpty()?"Модель v2 пока не сформировала ответ.":generated;
-    runOnUiThread(()->{dialogue.add(question,answer);append("VladAI v2: "+answer);send.setEnabled(true);});
+    final String answer=generated.isEmpty()?"Модель пока не смогла сформировать ответ. Можно уточнить вопрос или воспользоваться поиском.":generated;
+    runOnUiThread(()->{dialogue.add(question,answer);append("VladAI: "+answer);send.setEnabled(true);});
    }).start();return;
   }
   if(reply==null && languageModel!=null && s.startsWith("/модель ")){
