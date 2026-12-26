@@ -33,7 +33,15 @@ public class MainActivity extends Activity {
  LinearLayout composer=new LinearLayout(this);composer.setGravity(Gravity.CENTER_VERTICAL);root.addView(composer);
  input=new EditText(this);input.setHint("Сообщение VladAI…");input.setHintTextColor(0xff999999);input.setTextColor(0xffffffff);input.setMaxLines(5);input.setBackground(round(0xff303030));input.setPadding(dp(14),dp(10),dp(14),dp(10));composer.addView(input,new LinearLayout.LayoutParams(0,-2,1));
  Button send=chip("➤");composer.addView(send);
- research.setOnClickListener(v->{String q=input.getText().toString().trim();if(q.isEmpty()){input.setError("Введи тему исследования");return;}input.setText("");research.setEnabled(false);append("Ты: "+q+"\nVladAI: Ищу публикации…");new Thread(()->{String result;try{result=Research.run(q);}catch(Exception e){result="Ошибка поиска: "+e.getMessage();}final String answer=result;runOnUiThread(()->{append("VladAI: "+answer);research.setEnabled(true);});}).start();});
+ research.setOnClickListener(v->{String q=input.getText().toString().trim();if(q.isEmpty()){input.setError("Введи тему исследования");return;}input.setText("");research.setEnabled(false);append("Ты: "+q+"\nVladAI: Ищу публикации…");new Thread(()->{String result;try{result=Research.run(q);}catch(Exception e){result="Ошибка поиска: "+e.getMessage();}final String answer=result;runOnUiThread(()->{append("VladAI: "+answer);research.setEnabled(true);
+ if(answer.contains("Источники и аннотации:")){
+  new android.app.AlertDialog.Builder(this).setTitle("Сохранить подборку?")
+   .setMessage("Тема: "+q+"\nМатериалы будут сохранены как результаты поиска, а не как проверенные факты.")
+   .setNegativeButton("Не сохранять",null).setPositiveButton("Сохранить",(d,w)->{
+    knowledge.put(q+" => "+answer);learned.learn(q+" => "+answer);append("VladAI: Подборка сохранена.");
+   }).show();
+ }
+ });}).start();});
  team=new TeamAI(getSharedPreferences("team",0));teamButton.setOnClickListener(v->teamMenu());
  learn.setOnClickListener(v->autoMenu());
  Button menu=chip("Команды");root.addView(menu,1);menu.setOnClickListener(v->{input.setText("/помощь");send.performClick();});
