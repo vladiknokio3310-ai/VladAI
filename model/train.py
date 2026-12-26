@@ -17,7 +17,7 @@ class Block(nn.Module):
         self.norm2 = nn.LayerNorm(width)
         self.qkv = nn.Linear(width, 3 * width)
         self.proj = nn.Linear(width, width)
-        self.mlp = nn.Sequential(nn.Linear(width, 4*width), nn.GELU(), nn.Linear(4*width, width))
+        self.mlp = nn.Sequential(nn.Linear(width, 4*width), nn.GELU(approximate="tanh"), nn.Linear(4*width, width))
         self.register_buffer("mask", torch.tril(torch.ones(length, length)))
     def forward(self, x):
         batch, time, width = x.shape
