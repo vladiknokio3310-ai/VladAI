@@ -11,7 +11,7 @@ on:
       steps:
         description: Total training steps
         required: true
-        default: '1000'
+        default: '3000'
 permissions:
   contents: read
 jobs:
@@ -27,13 +27,17 @@ jobs:
         run: |
           pip install numpy
           pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Validate training corpus and prevent data leakage
+        run: python model/v2/check_dataset.py --train model/v2/data/train.txt --valid model/v2/data/valid.txt --context 128
       - name: Test BPE tokenizer
         run: python model/v2/test_tokenizer.py
       - name: Train v2 from scratch
         env:
           STEPS: ${{ inputs.steps }}
         run: |
-          python model/v2/train.py --train model/v2/data/train.txt --valid model/v2/data/valid.txt --out model/v2/checkpoint.pt --tokenizer model/v2/tokenizer.json --steps "${STEPS:-1000}" --width 128 --heads 4 --layers 4 --length 128 --batch 8
+          python model/v2/train.py --train model/v2/data/train.txt --valid model/v2/data/valid.txt --out model/v2/checkpoint.pt --tokenizer model/v2/tokenizer.json --steps "${STEPS:-3000}" --width 128 --heads 4 --layers 4 --length 128 --batch 8
+      - name: Smoke-test trained checkpoint on CPU
+        run: python model/v2/smoke_test.py --checkpoint model/v2/checkpoint.pt --tokenizer model/v2/tokenizer.json
       - name: Export VLM2
         run: python model/v2/export.py --checkpoint model/v2/checkpoint.pt --tokenizer model/v2/tokenizer.json --out app/src/main/assets/vladlm2.bin
       - name: Verify exported tensors and merges
