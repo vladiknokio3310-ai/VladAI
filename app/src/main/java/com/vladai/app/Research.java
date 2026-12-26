@@ -84,18 +84,18 @@ public final class Research {
   Collections.sort(papers,(a,b)->Double.compare(b.score,a.score));
   StringBuilder b=new StringBuilder("Научный поиск: ").append(query).append("\nНайдено уникальных публикаций: ").append(papers.size()).append("\n");
   int shown=Math.min(8,papers.size()),abstracts=0;
-  b.append("\\nКраткая подборка фрагментов аннотаций (не вывод о доказанности):\\n");
+  b.append("\nКраткая подборка фрагментов аннотаций (не вывод о доказанности):\n");
   int excerpts=0;
   for(int i=0;i<shown&&excerpts<4;i++){
    Paper p=papers.get(i);if(p.abstractText.isEmpty())continue;
-   String[] sentences=p.abstractText.split("(?<=[.!?])\\\\s+");
+   String[] sentences=p.abstractText.split("(?<=[.!?])\\s+");
    String bestSentence="";int bestHits=-1;
    for(String sentence:sentences){if(sentence.length()<35)continue;Set<String> st=tokens(sentence);int hits=0;for(String w:q)if(st.contains(w))hits++;if(hits>bestHits){bestHits=hits;bestSentence=sentence;}}
    if(bestSentence.isEmpty())bestSentence=p.abstractText;
-   b.append("[").append(i+1).append("] ").append(cut(bestSentence,320)).append("\\n");excerpts++;
+   b.append("[").append(i+1).append("] ").append(cut(bestSentence,320)).append("\n");excerpts++;
   }
-  if(excerpts==0)b.append("Аннотаций для сводки нет.\\n");
-  b.append("\\nИсточники и аннотации:\\n");
+  if(excerpts==0)b.append("Аннотаций для сводки нет.\n");
+  b.append("\nИсточники и аннотации:\n");
   for(int i=0;i<shown;i++){
    Paper p=papers.get(i);b.append("\n").append(i+1).append(". ").append(p.title).append(" (").append(p.source);
    if(p.year>0)b.append(", ").append(p.year);b.append(")\n");
