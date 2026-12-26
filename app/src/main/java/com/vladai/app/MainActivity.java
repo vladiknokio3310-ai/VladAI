@@ -4,6 +4,8 @@ import android.os.Bundle;
 import android.widget.*;
 import android.view.*;
 public class MainActivity extends Activity {
+ TeamAI team;
+
  Button research; LinearLayout root; TextView history; EditText input; ScrollView scroll;
  String log=""; NeuralCore core; WordMemory words; AnswerMemory answers; FactMemory facts; KnowledgeBase knowledge; DialogueMemory dialogue;
  private void append(String s){log+="\n"+s+"\n";if(log.length()>30000)log=log.substring(log.length()-30000);history.setText(log);getSharedPreferences("chat",0).edit().putString("log",log).apply();scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));}
@@ -15,13 +17,16 @@ public class MainActivity extends Activity {
  answers=new AnswerMemory(getSharedPreferences("answers",0));
  words=new WordMemory(getSharedPreferences("words",0));
  root=new LinearLayout(this); root.setOrientation(1); root.setPadding(24,32,24,24); setContentView(root);
- TextView title=new TextView(this); title.setText("VladAI • 1.0"); title.setTextSize(26); root.addView(title);
+ TextView title=new TextView(this); title.setText("VladAI • 1.1"); title.setTextSize(26); root.addView(title);
  scroll=new ScrollView(this); root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
  history=new TextView(this); history.setTextSize(18); scroll.addView(history);
  log=getSharedPreferences("chat",0).getString("log","VladAI: Привет! Для обучения напиши /учить и текст.\n"); history.setText(log);
  input=new EditText(this); input.setHint("Сообщение или /помощь"); root.addView(input);
  research=new Button(this); research.setText("Научный поиск"); root.addView(research);
  research.setOnClickListener(v->{String q=input.getText().toString().trim();if(q.isEmpty()){input.setError("Введи тему исследования");return;}input.setText("");research.setEnabled(false);append("Ты: "+q+"\nVladAI: Поиск научных публикаций…");new Thread(()->{String result;try{result=Research.run(q);}catch(Exception e){result="Ошибка поиска: "+e.getMessage();}final String answer=result;runOnUiThread(()->{append("VladAI: "+answer);research.setEnabled(true);});}).start();});
+ team=new TeamAI(getSharedPreferences("team",0));
+ Button teamButton=new Button(this);teamButton.setText("Совместная работа");root.addView(teamButton);
+ teamButton.setOnClickListener(v->teamMenu());
  Button send=new Button(this); send.setText("Отправить"); root.addView(send);
  send.setOnClickListener(v->{String s=input.getText().toString().trim(); if(s.isEmpty())return; input.setText("");
  String reply;
@@ -43,5 +48,37 @@ public class MainActivity extends Activity {
  else { String query=s; if(dialogue.isFollowUp(s)&&!dialogue.previousQuestion().isEmpty())query=dialogue.previousQuestion(); reply=knowledge.search(query); if(reply==null)reply=facts.get(s); if(reply==null)reply=answers.match(query); if(reply==null)reply=words.generate(s); if(reply.isEmpty())reply=core.generate(query); dialogue.add(s,reply); }
  log+="\nТы: "+s+"\nVladAI: "+reply+"\n"; if(log.length()>30000)log=log.substring(log.length()-30000);
  history.setText(log); getSharedPreferences("chat",0).edit().putString("log",log).apply(); scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));});
+ }
+
+ void teamMenu(){
+  new android.app.AlertDialog.Builder(this).setTitle("Команда ИИ")
+   .setItems(new String[]{"Запустить задачу","Настроить участников"},(d,w)->{if(w==0)startTeam();else configureTeam();}).show();
+ }
+ void configureTeam(){
+  new android.app.AlertDialog.Builder(this).setTitle("Поставщик API")
+   .setItems(TeamAI.NAMES,(d,w)->editProvider(w)).show();
+ }
+ void editProvider(int i){
+  LinearLayout fields=new LinearLayout(this);fields.setOrientation(1);fields.setPadding(24,8,24,8);
+  EditText url=new EditText(this);url.setHint("HTTPS URL API");url.setText(team.endpoint(i));fields.addView(url);
+  EditText model=new EditText(this);model.setHint("ID модели");model.setText(team.model(i));fields.addView(model);
+  EditText key=new EditText(this);key.setHint("API-ключ");key.setInputType(129);key.setText(team.key(i));fields.addView(key);
+  new android.app.AlertDialog.Builder(this).setTitle(TeamAI.NAMES[i]).setMessage("Ключ хранится в данных приложения. Пустой ключ отключает участника. Для «Астра» и «Другой» нужен OpenAI-совместимый API.").setView(fields)
+   .setNegativeButton("Отмена",null).setPositiveButton("Сохранить",(d,w)->{
+    team.save(i,url.getText().toString(),model.getText().toString(),key.getText().toString());configureTeam();
+   }).show();
+ }
+ void startTeam(){
+  String task=input.getText().toString().trim();if(task.isEmpty()){input.setError("Сначала введи задачу");return;}
+  boolean[] selected=new boolean[TeamAI.NAMES.length];StringBuilder names=new StringBuilder();int count=0;
+  for(int i=0;i<selected.length;i++)if(!team.key(i).isEmpty()){selected[i]=true;count++;names.append(TeamAI.NAMES[i]).append(", ");}
+  if(count<2){new android.app.AlertDialog.Builder(this).setMessage("Настрой минимум два API-ключа.").setPositiveButton("Настроить",(d,w)->configureTeam()).setNegativeButton("Отмена",null).show();return;}
+  new android.app.AlertDialog.Builder(this).setTitle("Отправить задачу команде?")
+   .setMessage("Задача будет отправлена: "+names+". Для общего итога ответы будут переданы первому участнику. API могут быть платными.")
+   .setNegativeButton("Отмена",null).setPositiveButton("Запустить",(d,w)->{
+    input.setText("");append("Ты: "+task+"\nVladAI: Команда работает…");
+    new Thread(()->{String result;try{result=team.run(task,selected);}catch(Exception e){result="Ошибка: "+e.getMessage();}
+     final String a=result;runOnUiThread(()->append("VladAI: "+a));}).start();
+   }).show();
  }
 }
