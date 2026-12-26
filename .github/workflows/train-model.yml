@@ -31,10 +31,13 @@ jobs:
         env:
           STEPS: ${{ inputs.steps }}
         run: python model/train.py --text model/corpus.txt --out model/checkpoint.pt --steps "$STEPS" --width 64 --heads 4 --layers 2 --length 64 --batch 8
+      - name: Export Android weights
+        run: python model/export.py model/checkpoint.pt model/vladlm.bin
       - uses: actions/upload-artifact@v4
         with:
           name: vladlm-checkpoint
           path: |
+            model/vladlm.bin
             model/checkpoint.pt
             model/sources.jsonl
           retention-days: 7
