@@ -55,7 +55,7 @@ def batches(data,length,batch,device):
     y=torch.stack([data[i+1:i+length+1] for i in starts]).to(device)
     return x,y
 
-def evaluate(model,data,length,batch,device,rounds=30):
+def evaluate(model,data,length,batch,device,rounds=8):
     model.eval();losses=[]
     with torch.no_grad():
         for _ in range(rounds):
@@ -81,6 +81,9 @@ def main():
     train=encode_file(a.train,tok);valid=encode_file(a.valid,tok)
     if len(train)<a.length+2 or len(valid)<a.length+2:raise SystemExit("train/validation data too small for selected context length")
     device="cuda" if torch.cuda.is_available() else "cpu"
+    if device=="cpu":
+        torch.set_num_threads(max(1,min(4,torch.get_num_threads())))
+        torch.set_num_interop_threads(1)
     cfg=dict(vocab=tok.vocab_size,width=a.width,heads=a.heads,layers=a.layers,length=a.length,dropout=a.dropout)
     model=VladGPT(**cfg).to(device)
     optimizer=torch.optim.AdamW(model.parameters(),lr=a.lr,weight_decay=.1,betas=(.9,.95))
@@ -108,7 +111,7 @@ def main():
         scaler.scale(loss).backward();scaler.unscale_(optimizer)
         torch.nn.utils.clip_grad_norm_(model.parameters(),1.0)
         scaler.step(optimizer);scaler.update()
-        if step%250==0 or step==a.steps:
+        if step%1000==0 or step==a.steps:
             val=evaluate(model,valid,a.length,a.batch,device)
             row={"step":step,"train_loss":float(loss.item()),"val_loss":val,"perplexity":math.exp(min(val,20)),"lr":lr,"best":val<best}
             if val<best:
