@@ -5,12 +5,14 @@ import android.widget.*;
 import android.view.*;
 public class MainActivity extends Activity {
  TeamAI team;
+ LearningMemory learned;
 
  Button research; LinearLayout root; TextView history; EditText input; ScrollView scroll;
  String log=""; NeuralCore core; WordMemory words; AnswerMemory answers; FactMemory facts; KnowledgeBase knowledge; DialogueMemory dialogue;
  private void append(String s){log+="\n"+s+"\n";if(log.length()>30000)log=log.substring(log.length()-30000);history.setText(log);getSharedPreferences("chat",0).edit().putString("log",log).apply();scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));}
  public void onCreate(Bundle b){super.onCreate(b);
  core=new NeuralCore(getSharedPreferences("core",0));
+ learned=new LearningMemory(getSharedPreferences("learned",0));
  dialogue=new DialogueMemory(getSharedPreferences("dialogue",0));
  knowledge=new KnowledgeBase(getSharedPreferences("knowledge",0));
  facts=new FactMemory(getSharedPreferences("facts",0));
@@ -36,7 +38,10 @@ public class MainActivity extends Activity {
  autoStart();
  send.setOnClickListener(v->{String s=input.getText().toString().trim(); if(s.isEmpty())return; input.setText("");
  String reply;
- if(s.equals("/помощь")) reply="/учить текст — обучение; /запомни вопрос => ответ; /забудь вопрос; /статус; /очистить — очистить чат; /факт ключ => значение; /факты; /удалифакт ключ; /дайфакт ключ; /знание вопрос => ответ; /знания; /удализнание вопрос; /контекст; /сбросконтекста.";
+ if(s.equals("/помощь")) reply="/урок вопрос => ответ — сохранить проверенный урок; /уроки; /забылурок вопрос; /учить текст — обучение; /запомни вопрос => ответ; /забудь вопрос; /статус; /очистить — очистить чат; /факт ключ => значение; /факты; /удалифакт ключ; /дайфакт ключ; /знание вопрос => ответ; /знания; /удализнание вопрос; /контекст; /сбросконтекста.";
+ else if(s.startsWith("/урок ")) reply=learned.learn(s.substring(6))?"Урок сохранён.":"Формат: /урок вопрос => проверенный ответ";
+ else if(s.equals("/уроки")) reply=learned.list();
+ else if(s.startsWith("/забылурок ")) reply=learned.remove(s.substring(11))?"Урок удалён.":"Урок не найден.";
  else if(s.equals("/контекст")) reply="Последний вопрос: "+dialogue.previousQuestion()+"\nОтвет: "+dialogue.previousAnswer();
  else if(s.equals("/сбросконтекста")){dialogue.clear();reply="Контекст очищен.";}
  else if(s.startsWith("/знание ")) reply=knowledge.put(s.substring(8))?"Знание сохранено.":"Формат: /знание вопрос => ответ";
@@ -51,7 +56,7 @@ public class MainActivity extends Activity {
  else if(s.startsWith("/учить ")){int n=core.train(s.substring(7));words.train(s.substring(7));reply="Обучение завершено. Обновлений: "+n;}
  else if(s.startsWith("/запомни ")) reply=answers.teach(s.substring(9))?"Ответ сохранён.":"Формат: /запомни вопрос => ответ";
  else if(s.equals("/статус")) reply="Обновлений весов: "+core.trainingSteps()+"; словарных связей: "+words.size()+"; ответов: "+answers.size()+"; фактов: "+facts.size()+"; знаний: "+knowledge.size();
- else { String query=s; if(dialogue.isFollowUp(s)&&!dialogue.previousQuestion().isEmpty())query=dialogue.previousQuestion(); reply=knowledge.search(query); if(reply==null)reply=facts.get(s); if(reply==null)reply=answers.match(query); if(reply==null)reply=words.generate(s); if(reply.isEmpty())reply=core.generate(query); dialogue.add(s,reply); }
+ else { String query=s; if(dialogue.isFollowUp(s)&&!dialogue.previousQuestion().isEmpty())query=dialogue.previousQuestion(); reply=knowledge.search(query); if(reply==null)reply=facts.get(s); if(reply==null)reply=answers.match(query); if(reply==null)reply=learned.find(s); if(reply==null)reply=words.generate(s); if(reply.isEmpty())reply=core.generate(query); dialogue.add(s,reply); }
  log+="\nТы: "+s+"\nVladAI: "+reply+"\n"; if(log.length()>30000)log=log.substring(log.length()-30000);
  history.setText(log); getSharedPreferences("chat",0).edit().putString("log",log).apply(); scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));});
  }
@@ -71,7 +76,7 @@ public class MainActivity extends Activity {
   long now=System.currentTimeMillis();if(!p.getBoolean("enabled",false)||q.isEmpty()||now-p.getLong("last",0)<86400000L)return;
   p.edit().putLong("last",now).apply();append("VladAI: Изучаю тему «"+q+"» по научным источникам…");
   new Thread(()->{String result;try{result=Research.run(q);}catch(Exception e){result="Ошибка поиска: "+e.getMessage();}
-   final String a=result;runOnUiThread(()->{if(a.contains("Источники и аннотации:")){knowledge.put(q+" => "+a);append("VladAI: Подборка сохранена в базе знаний. Тема: "+q);}else{p.edit().remove("last").apply();append("VladAI: "+a);}});}).start();
+   final String a=result;runOnUiThread(()->{if(a.contains("Источники и аннотации:")){knowledge.put(q+" => "+a);learned.learn(q+" => "+a);append("VladAI: Подборка сохранена в базе знаний. Тема: "+q);}else{p.edit().remove("last").apply();append("VladAI: "+a);}});}).start();
  }
 
  void teamMenu(){
