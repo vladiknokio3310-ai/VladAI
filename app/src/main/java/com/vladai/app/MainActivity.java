@@ -91,7 +91,19 @@ public class MainActivity extends Activity {
   for(int i=0;i<names.length;i++)names[i]=i<2?defaults[i]:p.getString("name"+i,"Приложение");
   new android.app.AlertDialog.Builder(this).setTitle("Приложения")
    .setItems(names,(d,i)->openApp(i,names[i]))
-   .setPositiveButton("Добавить",(d,w)->addApp()).setNegativeButton("Закрыть",null).show();
+   .setPositiveButton("Добавить",(d,w)->addApp()).setNeutralButton("Удалить из списка",(d,w)->removeApp()).setNegativeButton("Закрыть",null).show();
+ }
+ void removeApp(){
+  android.content.SharedPreferences p=getSharedPreferences("apps",0);
+  int count=p.getInt("count",0);
+  if(count==0){Toast.makeText(this,"Нет добавленных приложений",Toast.LENGTH_SHORT).show();appsMenu();return;}
+  String[] names=new String[count];for(int i=0;i<count;i++)names[i]=p.getString("name"+(i+2),"Приложение");
+  new android.app.AlertDialog.Builder(this).setTitle("Удалить из списка")
+   .setItems(names,(d,w)->{
+    int index=w+2;android.content.SharedPreferences.Editor e=p.edit();
+    for(int j=index;j<count+1;j++){e.putString("name"+j,p.getString("name"+(j+1),""));e.putString("pkg"+j,p.getString("pkg"+(j+1),""));}
+    e.remove("name"+(count+1)).remove("pkg"+(count+1)).putInt("count",count-1).apply();appsMenu();
+   }).setNegativeButton("Отмена",(d,w)->appsMenu()).show();
  }
  void addApp(){
   android.content.Intent launch=new android.content.Intent(android.content.Intent.ACTION_MAIN);
