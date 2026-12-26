@@ -94,16 +94,25 @@ public class MainActivity extends Activity {
    .setPositiveButton("Добавить",(d,w)->addApp()).setNegativeButton("Закрыть",null).show();
  }
  void addApp(){
-  LinearLayout fields=new LinearLayout(this);fields.setOrientation(1);
-  EditText name=new EditText(this);name.setHint("Название приложения");fields.addView(name);
-  EditText pkg=new EditText(this);pkg.setHint("Имя пакета Android");fields.addView(pkg);
-  new android.app.AlertDialog.Builder(this).setTitle("Добавить приложение").setView(fields)
-   .setNegativeButton("Отмена",null).setPositiveButton("Сохранить",(d,w)->{
-    String n=name.getText().toString().trim(), k=pkg.getText().toString().trim();
-    if(n.isEmpty()||k.isEmpty())return;
-    android.content.SharedPreferences p=getSharedPreferences("apps",0);int i=2+p.getInt("count",0);
-    p.edit().putString("name"+i,n).putString("pkg"+i,k).putInt("count",i-1).apply();appsMenu();
-   }).show();
+  android.content.Intent launch=new android.content.Intent(android.content.Intent.ACTION_MAIN);
+  launch.addCategory(android.content.Intent.CATEGORY_LAUNCHER);
+  java.util.List<android.content.pm.ResolveInfo> list=getPackageManager().queryIntentActivities(launch,0);
+  java.util.ArrayList<String> labels=new java.util.ArrayList<>(), packages=new java.util.ArrayList<>();
+  android.content.SharedPreferences p=getSharedPreferences("apps",0);
+  java.util.HashSet<String> seen=new java.util.HashSet<>();
+  seen.add("com.github.android");seen.add("com.lemon.lvoverseas");
+  for(int i=2;i<2+p.getInt("count",0);i++)seen.add(p.getString("pkg"+i,""));
+  for(android.content.pm.ResolveInfo item:list){
+   String pkg=item.activityInfo.packageName;
+   if(pkg.equals(getPackageName())||!seen.add(pkg))continue;
+   labels.add(item.loadLabel(getPackageManager()).toString());packages.add(pkg);
+  }
+  if(labels.isEmpty()){Toast.makeText(this,"Нет доступных приложений",Toast.LENGTH_SHORT).show();return;}
+  new android.app.AlertDialog.Builder(this).setTitle("Выбери приложение")
+   .setItems(labels.toArray(new String[0]),(d,w)->{
+    int i=2+p.getInt("count",0);
+    p.edit().putString("name"+i,labels.get(w)).putString("pkg"+i,packages.get(w)).putInt("count",i-1).apply();appsMenu();
+   }).setNegativeButton("Отмена",null).show();
  }
  void openApp(int i,String name){
   String pkg=i==0?"com.github.android":i==1?"com.lemon.lvoverseas":getSharedPreferences("apps",0).getString("pkg"+i,"");
