@@ -6,6 +6,7 @@ import android.view.*;
 public class MainActivity extends Activity {
  TeamAI team;
  LearningMemory learned;
+ ConceptMemory concepts;
 
  Button research; LinearLayout root; TextView history; EditText input; ScrollView scroll;
  String log=""; NeuralCore core; WordMemory words; AnswerMemory answers; FactMemory facts; KnowledgeBase knowledge; DialogueMemory dialogue;
@@ -13,6 +14,7 @@ public class MainActivity extends Activity {
  public void onCreate(Bundle b){super.onCreate(b);
  core=new NeuralCore(getSharedPreferences("core",0));
  learned=new LearningMemory(getSharedPreferences("learned",0));
+ concepts=new ConceptMemory(getSharedPreferences("concepts",0));
  dialogue=new DialogueMemory(getSharedPreferences("dialogue",0));
  knowledge=new KnowledgeBase(getSharedPreferences("knowledge",0));
  facts=new FactMemory(getSharedPreferences("facts",0));
@@ -38,7 +40,10 @@ public class MainActivity extends Activity {
  autoStart();
  send.setOnClickListener(v->{String s=input.getText().toString().trim(); if(s.isEmpty())return; input.setText("");
  String reply;
- if(s.equals("/помощь")) reply="/урок вопрос => ответ — сохранить проверенный урок; /уроки; /забылурок вопрос; /учить текст — обучение; /запомни вопрос => ответ; /забудь вопрос; /статус; /очистить — очистить чат; /факт ключ => значение; /факты; /удалифакт ключ; /дайфакт ключ; /знание вопрос => ответ; /знания; /удализнание вопрос; /контекст; /сбросконтекста.";
+ if(s.equals("/помощь")) reply="/связь понятие => объяснение; /связи; /удалисвязь понятие; /урок вопрос => ответ — сохранить проверенный урок; /уроки; /забылурок вопрос; /учить текст — обучение; /запомни вопрос => ответ; /забудь вопрос; /статус; /очистить — очистить чат; /факт ключ => значение; /факты; /удалифакт ключ; /дайфакт ключ; /знание вопрос => ответ; /знания; /удализнание вопрос; /контекст; /сбросконтекста.";
+ else if(s.startsWith("/связь ")) reply=concepts.teach(s.substring(7))?"Связь сохранена.":"Формат: /связь понятие => объяснение";
+ else if(s.equals("/связи")) reply=concepts.list();
+ else if(s.startsWith("/удалисвязь ")) reply=concepts.remove(s.substring(12))?"Связь удалена.":"Связь не найдена.";
  else if(s.startsWith("/урок ")) reply=learned.learn(s.substring(6))?"Урок сохранён.":"Формат: /урок вопрос => проверенный ответ";
  else if(s.equals("/уроки")) reply=learned.list();
  else if(s.startsWith("/забылурок ")) reply=learned.remove(s.substring(11))?"Урок удалён.":"Урок не найден.";
@@ -56,7 +61,7 @@ public class MainActivity extends Activity {
  else if(s.startsWith("/учить ")){int n=core.train(s.substring(7));words.train(s.substring(7));reply="Обучение завершено. Обновлений: "+n;}
  else if(s.startsWith("/запомни ")) reply=answers.teach(s.substring(9))?"Ответ сохранён.":"Формат: /запомни вопрос => ответ";
  else if(s.equals("/статус")) reply="Обновлений весов: "+core.trainingSteps()+"; словарных связей: "+words.size()+"; ответов: "+answers.size()+"; фактов: "+facts.size()+"; знаний: "+knowledge.size();
- else { String query=s; if(dialogue.isFollowUp(s)&&!dialogue.previousQuestion().isEmpty())query=dialogue.previousQuestion(); reply=knowledge.search(query); if(reply==null)reply=facts.get(s); if(reply==null)reply=answers.match(query); if(reply==null)reply=learned.find(s); if(reply==null)reply=new Reasoning(learned,knowledge,facts,answers).respond(query); dialogue.add(s,reply); }
+ else { String query=s; if(dialogue.isFollowUp(s)&&!dialogue.previousQuestion().isEmpty())query=dialogue.previousQuestion(); reply=knowledge.search(query); if(reply==null)reply=facts.get(s); if(reply==null)reply=answers.match(query); if(reply==null)reply=concepts.find(s); if(reply==null)reply=learned.find(s); if(reply==null)reply=new Reasoning(learned,knowledge,facts,answers).respond(query); dialogue.add(s,reply); }
  log+="\nТы: "+s+"\nVladAI: "+reply+"\n"; if(log.length()>30000)log=log.substring(log.length()-30000);
  history.setText(log); getSharedPreferences("chat",0).edit().putString("log",log).apply(); scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));});
  }
