@@ -3,6 +3,8 @@ on:
   push:
     paths:
       - '.github/workflows/train-model.yml'
+      - 'model/**'
+      - 'app/src/main/java/**'
   workflow_dispatch:
     inputs:
       steps:
