@@ -89,7 +89,7 @@ public class MainActivity extends Activity {
   long now=System.currentTimeMillis();if(!p.getBoolean("enabled",false)||q.isEmpty()||now-p.getLong("last",0)<86400000L)return;
   p.edit().putLong("last",now).apply();append("VladAI: Изучаю тему «"+q+"» по научным источникам…");
   new Thread(()->{String result;try{result=Research.run(q);}catch(Exception e){result="Ошибка поиска: "+e.getMessage();}
-   final String a=result;runOnUiThread(()->{if(a.contains("Источники и аннотации:")){knowledge.put(q+" => "+a);learned.learn(q+" => "+a);append("VladAI: Подборка сохранена в базе знаний. Тема: "+q);}else{p.edit().remove("last").apply();append("VladAI: "+a);}});}).start();
+   final String a=result;runOnUiThread(()->{if(a.contains("Источники и аннотации:")){if(knowledge.contains(q)){append("VladAI: Уже есть знания по теме; автообучение не перезаписало их.");}else{knowledge.put(q+" => "+a);append("VladAI: Подборка сохранена в базе знаний. Тема: "+q);}}else{p.edit().remove("last").apply();append("VladAI: "+a);}});}).start();
  }
 
  void teamMenu(){
