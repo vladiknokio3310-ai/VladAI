@@ -55,7 +55,7 @@ public class MainActivity extends Activity {
  else if(s.startsWith("/урок ")) reply=learned.learn(s.substring(6))?"Урок сохранён.":"Формат: /урок вопрос => проверенный ответ";
  else if(s.equals("/уроки")) reply=learned.list();
  else if(s.startsWith("/забылурок ")) reply=learned.remove(s.substring(11))?"Урок удалён.":"Урок не найден.";
- else if(s.equals("/контекст")) reply="Последний вопрос: "+dialogue.previousQuestion()+"\nОтвет: "+dialogue.previousAnswer();
+ else if(s.equals("/контекст")) reply=dialogue.recentContext();
  else if(s.equals("/сбросконтекста")){dialogue.clear();reply="Контекст очищен.";}
  else if(s.startsWith("/знание ")) reply=knowledge.put(s.substring(8))?"Знание сохранено.":"Формат: /знание вопрос => ответ";
  else if(s.equals("/знания")) reply=knowledge.list();
