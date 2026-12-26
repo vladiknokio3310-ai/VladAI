@@ -55,6 +55,17 @@ public final class Reasoning {
   if(q.contains("напиши")||q.contains("сделай")||q.contains("создай")){
    if(q.contains("скрипт")||q.contains("код")||q.contains("программ"))return "Давай напишем. Что программа должна делать?";
   }
+  String neural=MiniNet.predict(question);
+  if(!neural.isEmpty()){
+   switch(neural){
+    case "greet":return "Привет! Чем помочь?";
+    case "code":return "Давай напишем. Что программа должна делать?";
+    case "thanks":return "Пожалуйста!";
+    case "identity":return "Я VladAI, локальный экспериментальный помощник.";
+    case "learn":return "Я собираю материалы из научных источников. Моя локальная сеть пока обучается на небольшом наборе примеров.";
+    case "help":return "Могу искать материалы, сохранять знания и помогать с простыми запросами.";
+   }
+  }
   switch(intent(question)){
    case "greeting":return "Привет! Чем помочь?";
    case "thanks":return "Пожалуйста!";
