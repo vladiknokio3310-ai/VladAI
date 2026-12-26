@@ -25,7 +25,7 @@ public class TeamAI {
   JSONObject body=new JSONObject();body.put("model",model);body.put("max_tokens",1200);
   JSONArray messages=new JSONArray();messages.put(new JSONObject().put("role","user").put("content",prompt));body.put("messages",messages);
   try(OutputStream out=c.getOutputStream()){out.write(body.toString().getBytes(StandardCharsets.UTF_8));}
-  try{int status=c.getResponseCode();if(status<200||status>=300)throw new Exception("HTTP "+status);
+  try{int status=c.getResponseCode();if(status<200||status>=300)throw new Exception(status==401?"HTTP 401: неверный API-ключ":status==403?"HTTP 403: нет доступа":status==429?"HTTP 429: лимит или баланс":status==404?"HTTP 404: проверь ID модели и URL":"HTTP "+status);
    StringBuilder b=new StringBuilder();try(BufferedReader r=new BufferedReader(new InputStreamReader(c.getInputStream(),StandardCharsets.UTF_8))){String line;while((line=r.readLine())!=null)b.append(line);}
    JSONObject j=new JSONObject(b.toString());
    if(anthropic){JSONArray a=j.getJSONArray("content");StringBuilder t=new StringBuilder();for(int k=0;k<a.length();k++)t.append(a.getJSONObject(k).optString("text"));return t.toString();}
@@ -40,7 +40,7 @@ public class TeamAI {
    for(int i=0;i<NAMES.length;i++)if(selected[i]){final int n=i;jobs.put(i,pool.submit(()->ask(n,"Реши задачу независимо. Отметь неопределённость.\n"+task)));}
    LinkedHashMap<Integer,String> answers=new LinkedHashMap<>();
    StringBuilder all=new StringBuilder();
-   for(Map.Entry<Integer,Future<String>> e:jobs.entrySet()){int i=e.getKey();try{String a=e.getValue().get();if(a.trim().isEmpty())throw new Exception("Пустой ответ");answers.put(i,a);all.append(NAMES[i]).append(": ").append(a).append("\n\n");report.append(NAMES[i]).append(":\n").append(a).append("\n\n");}catch(Exception ex){report.append(NAMES[i]).append(": ошибка запроса\n\n");}}
+   for(Map.Entry<Integer,Future<String>> e:jobs.entrySet()){int i=e.getKey();try{String a=e.getValue().get();if(a.trim().isEmpty())throw new Exception("Пустой ответ");answers.put(i,a);all.append(NAMES[i]).append(": ").append(a).append("\n\n");report.append(NAMES[i]).append(":\n").append(a).append("\n\n");}catch(Exception ex){report.append(NAMES[i]).append(": ").append(ex.getCause()==null?"ошибка запроса":ex.getCause().getMessage()).append("\n\n");}}
    if(answers.size()<2)return report.append("Недостаточно ответов для обсуждения.").toString();
    report.append("=== Второй раунд: обсуждение ===\n");
    LinkedHashMap<Integer,Future<String>> reviews=new LinkedHashMap<>();
