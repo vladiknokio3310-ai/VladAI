@@ -137,6 +137,6 @@ def main():
                 best_ck["best_val"]=best_val
                 torch.save(best_ck,a.out+".best.pt")
             if metrics_path:
-                with open(metrics_path,"a",encoding="utf-8") as mf: mf.write(json.dumps(record,ensure_ascii=False)+"\\n")
+                with open(metrics_path,"a",encoding="utf-8") as mf: mf.write(json.dumps(record,ensure_ascii=False)+"\n")
     print("Saved latest:",a.out,"best:",a.out+".best.pt","best_val_loss:",best_val,flush=True)
 if __name__=="__main__": main()
