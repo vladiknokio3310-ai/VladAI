@@ -1,0 +1,111 @@
+"""Train a small decoder-only instruction model from scratch using byte-level BPE."""
+import argparse,json,math,random
+from pathlib import Path
+import torch
+from torch import nn
+from torch.nn import functional as F
+from tokenizer import ByteBPE
+
+class RMSNorm(nn.Module):
+    def __init__(self,dim):
+        super().__init__(); self.scale=nn.Parameter(torch.ones(dim))
+    def forward(self,x):
+        return x*torch.rsqrt(x.pow(2).mean(-1,keepdim=True)+1e-6)*self.scale
+
+class CausalBlock(nn.Module):
+    def __init__(self,width,heads,dropout):
+        super().__init__()
+        self.heads=heads; self.norm1=RMSNorm(width); self.norm2=RMSNorm(width)
+        self.qkv=nn.Linear(width,3*width,bias=False); self.proj=nn.Linear(width,width,bias=False)
+        self.fc1=nn.Linear(width,4*width); self.fc2=nn.Linear(4*width,width)
+        self.drop=nn.Dropout(dropout)
+    def forward(self,x):
+        b,t,w=x.shape; d=w//self.heads
+        q,k,v=self.qkv(self.norm1(x)).chunk(3,dim=-1)
+        def shape(z):return z.view(b,t,self.heads,d).transpose(1,2)
+        q,k,v=shape(q),shape(k),shape(v)
+        a=F.scaled_dot_product_attention(q,k,v,is_causal=True)
+        a=a.transpose(1,2).contiguous().view(b,t,w)
+        x=x+self.drop(self.proj(a))
+        x=x+self.drop(self.fc2(F.gelu(self.fc1(self.norm2(x)))))
+        return x
+
+class VladGPT(nn.Module):
+    def __init__(self,vocab,width=192,heads=6,layers=6,length=256,dropout=0.1):
+        super().__init__()
+        if width%heads:raise ValueError("width must divide heads")
+        self.length=length;self.embed=nn.Embedding(vocab,width);self.pos=nn.Embedding(length,width)
+        self.blocks=nn.ModuleList([CausalBlock(width,heads,dropout) for _ in range(layers)])
+        self.norm=RMSNorm(width);self.lm_head=nn.Linear(width,vocab,bias=False)
+        self.lm_head.weight=self.embed.weight
+    def forward(self,ids):
+        t=ids.shape[1]
+        if t>self.length:raise ValueError("sequence exceeds context")
+        x=self.embed(ids)+self.pos(torch.arange(t,device=ids.device))
+        for block in self.blocks:x=block(x)
+        return self.lm_head(self.norm(x))
+
+def encode_file(path,tok):
+    text=Path(path).read_text(encoding="utf-8")
+    return torch.tensor(tok.encode(text),dtype=torch.long)
+
+def batches(data,length,batch,device):
+    starts=torch.randint(0,len(data)-length-1,(batch,))
+    x=torch.stack([data[i:i+length] for i in starts]).to(device)
+    y=torch.stack([data[i+1:i+length+1] for i in starts]).to(device)
+    return x,y
+
+def evaluate(model,data,length,batch,device,rounds=30):
+    model.eval();losses=[]
+    with torch.no_grad():
+        for _ in range(rounds):
+            x,y=batches(data,length,batch,device)
+            losses.append(F.cross_entropy(model(x).reshape(-1,model.lm_head.out_features),y.reshape(-1)).item())
+    model.train();return sum(losses)/len(losses)
+
+def main():
+    p=argparse.ArgumentParser()
+    p.add_argument("--train",default="model/v2/data/train.txt");p.add_argument("--valid",default="model/v2/data/valid.txt")
+    p.add_argument("--out",default="model/v2/checkpoint.pt");p.add_argument("--tokenizer",default="model/v2/tokenizer.json")
+    p.add_argument("--steps",type=int,default=5000);p.add_argument("--width",type=int,default=192)
+    p.add_argument("--heads",type=int,default=6);p.add_argument("--layers",type=int,default=6)
+    p.add_argument("--length",type=int,default=256);p.add_argument("--batch",type=int,default=16)
+    p.add_argument("--vocab-size",type=int,default=2048);p.add_argument("--dropout",type=float,default=.1)
+    p.add_argument("--lr",type=float,default=3e-4);p.add_argument("--seed",type=int,default=42)
+    a=p.parse_args()
+    if min(a.steps,a.width,a.heads,a.layers,a.length,a.batch,a.vocab_size)<1: p.error("all dimensions must be positive")
+    random.seed(a.seed);torch.manual_seed(a.seed)
+    train_text=Path(a.train).read_text(encoding="utf-8")
+    tok=ByteBPE().train(train_text,a.vocab_size)
+    tok.save(a.tokenizer)
+    train=encode_file(a.train,tok);valid=encode_file(a.valid,tok)
+    if len(train)<a.length+2 or len(valid)<a.length+2:raise SystemExit("train/validation data too small for selected context length")
+    device="cuda" if torch.cuda.is_available() else "cpu"
+    cfg=dict(vocab=tok.vocab_size,width=a.width,heads=a.heads,layers=a.layers,length=a.length,dropout=a.dropout)
+    model=VladGPT(**cfg).to(device)
+    optimizer=torch.optim.AdamW(model.parameters(),lr=a.lr,weight_decay=.1,betas=(.9,.95))
+    scaler=torch.amp.GradScaler("cuda",enabled=device=="cuda")
+    total=sum(x.numel() for x in model.parameters())
+    print(json.dumps({"device":device,"parameters":total,"vocab":tok.vocab_size,"train_tokens":len(train),"valid_tokens":len(valid)}),flush=True)
+    best=float("inf");out=Path(a.out);out.parent.mkdir(parents=True,exist_ok=True)
+    metrics=out.with_suffix(".metrics.jsonl")
+    for step in range(1,a.steps+1):
+        x,y=batches(train,a.length,a.batch,device)
+        lr=a.lr*min(step/200,1.0)*0.5*(1+math.cos(math.pi*step/a.steps))
+        for group in optimizer.param_groups:group["lr"]=lr
+        optimizer.zero_grad(set_to_none=True)
+        with torch.autocast(device_type="cuda",dtype=torch.float16,enabled=device=="cuda"):
+            loss=F.cross_entropy(model(x).reshape(-1,tok.vocab_size),y.reshape(-1))
+        scaler.scale(loss).backward();scaler.unscale_(optimizer)
+        torch.nn.utils.clip_grad_norm_(model.parameters(),1.0)
+        scaler.step(optimizer);scaler.update()
+        if step%250==0 or step==a.steps:
+            val=evaluate(model,valid,a.length,a.batch,device)
+            row={"step":step,"train_loss":float(loss.item()),"val_loss":val,"perplexity":math.exp(min(val,20)),"lr":lr,"best":val<best}
+            if val<best:
+                best=val
+                torch.save({"config":cfg,"state":model.state_dict(),"step":step,"best_val":best,"tokenizer":a.tokenizer},out)
+            with metrics.open("a",encoding="utf-8") as f:f.write(json.dumps(row)+"\n")
+            print(json.dumps(row),flush=True)
+    print("best_validation_loss",best,"checkpoint",out)
+if __name__=="__main__":main()
