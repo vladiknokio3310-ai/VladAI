@@ -38,7 +38,7 @@ public final class NeuralCore {
   save();return count;
  }
  private void save(){
-  JSONArray a=new JSONArray();for(float[] row:w)for(float v:row)a.put((double)v);
+  JSONArray a=new JSONArray();try{for(float[] row:w)for(float v:row)a.put((double)v);}catch(org.json.JSONException e){return;}
   JSONObject obj=new JSONObject();
   try{for(Map.Entry<Integer,int[]> e:context.entrySet()){JSONArray arr=new JSONArray();for(int v:e.getValue())arr.put(v);obj.put(e.getKey().toString(),arr);}}catch(Exception ignored){}
   prefs.edit().putString("weights",a.toString()).putString("context",obj.toString()).putInt("steps",steps).apply();
