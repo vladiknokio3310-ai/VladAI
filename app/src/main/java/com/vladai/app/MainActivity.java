@@ -86,11 +86,11 @@ public class MainActivity extends Activity {
  else { String query=s; reply=facts.get(s); if(reply==null)reply=answers.match(query); if(reply==null)reply=learned.find(query); if(reply==null)reply=concepts.find(query); if(reply==null)reply=knowledge.search(query);
   if(reply==null && languageModel!=null){
    final String question=s;
-   append("Ты: "+question+"\\nVladAI: Думаю локально…");
+   append("Ты: "+question+"\nVladAI: Думаю локально…");
    send.setEnabled(false);
    new Thread(()->{
     String generated;
-    try{generated=languageModel.generate("Вопрос: "+question+"\\nОтвет:",96,0.72f,40);}
+    try{generated=languageModel.generate("Вопрос: "+question+"\nОтвет:",96,0.72f,40);}
     catch(Exception e){generated="Локальная генерация завершилась ошибкой: "+e.getMessage();}
     final String answer=generated.isEmpty()?"Пока не смог сформировать ответ. Попробуй переформулировать вопрос.":generated;
     runOnUiThread(()->{dialogue.add(question,answer);append("VladAI: "+answer);send.setEnabled(true);});
