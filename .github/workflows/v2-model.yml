@@ -1,16 +1,18 @@
-name: VladAI v2 BPE training smoke test
+name: VladAI v2 train export Android test
 on:
   push:
     paths:
       - 'model/v2/**'
+      - 'app/src/main/java/com/vladai/app/VladLM2.java'
+      - 'app/src/main/java/com/vladai/app/MainActivity.java'
       - '.github/workflows/v2-model.yml'
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
-  train-and-test:
+  v2-android:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -22,20 +24,45 @@ jobs:
           pip install torch --index-url https://download.pytorch.org/whl/cpu
       - name: Prepare instruction conversations
         run: python model/v2/prepare_data.py
-      - name: Train a tiny CI model from scratch
+      - name: Train a small CI model from scratch
         run: |
           python model/v2/train.py --steps 20 --width 64 --heads 4 --layers 2 --length 64 --batch 4 --vocab-size 384 --dropout 0
-      - name: Verify tokenizer and checkpoint
+      - name: Check tokenizer and generation
         run: |
           python model/v2/smoke_test.py
           python model/v2/generate.py --max-new-tokens 4
+      - name: Export and verify Android binary
+        run: |
+          python model/v2/export.py
+          python model/v2/verify_export.py
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Install Android SDK
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | head -n 1); fi
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+          "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+      - name: Package v2 model and compile Android
+        run: |
+          mkdir -p app/src/main/assets
+          python model/v2/export.py --out app/src/main/assets/vladlm2.bin
+          python model/v2/verify_export.py --binary app/src/main/assets/vladlm2.bin
+          gradle :app:assembleDebug
+          unzip -p app/build/outputs/apk/debug/app-debug.apk assets/vladlm2.bin > /tmp/apk-v2.bin
+          cmp app/src/main/assets/vladlm2.bin /tmp/apk-v2.bin
       - uses: actions/upload-artifact@v4
         with:
-          name: VladAI-v2-BPE-checkpoint
+          name: VladAI-v2-Android-test-APK
           path: |
+            app/build/outputs/apk/debug/*.apk
+            app/src/main/assets/vladlm2.bin
             model/v2/checkpoint.pt
             model/v2/tokenizer.json
             model/v2/checkpoint.metrics.jsonl
-            model/v2/data/train.txt
-            model/v2/data/valid.txt
           retention-days: 7
