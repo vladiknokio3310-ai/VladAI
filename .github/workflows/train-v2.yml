@@ -37,10 +37,20 @@ jobs:
         run: python model/v2/export.py --checkpoint model/v2/checkpoint.pt --tokenizer model/v2/tokenizer.json --out app/src/main/assets/vladlm2.bin
       - name: Verify exported tensors and merges
         run: python model/v2/verify_export.py --binary app/src/main/assets/vladlm2.bin --checkpoint model/v2/checkpoint.pt --tokenizer model/v2/tokenizer.json
-      - name: Build Android APK with v2 model
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Install Android SDK
         run: |
-          gradle --version || true
-          gradle :app:assembleDebug
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+          "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0"
+      - name: Build Android APK with v2 model
+        run: gradle :app:assembleDebug
       - name: Verify APK contains exact VLM2 model
         run: |
           python - <<'PY'
