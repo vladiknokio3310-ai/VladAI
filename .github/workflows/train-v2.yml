@@ -1,0 +1,69 @@
+name: Train VladAI v2
+on:
+  push:
+    paths:
+      - 'model/v2/**'
+      - 'app/src/main/java/com/vladai/app/VladLM2.java'
+      - '.github/workflows/train-v2.yml'
+  workflow_dispatch:
+    inputs:
+      steps:
+        description: Total training steps
+        required: true
+        default: '1000'
+permissions:
+  contents: read
+jobs:
+  train-v2:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install CPU PyTorch
+        run: |
+          pip install numpy
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Test BPE tokenizer
+        run: python model/v2/test_tokenizer.py
+      - name: Train v2 from scratch
+        env:
+          STEPS: ${{ inputs.steps }}
+        run: |
+          python model/v2/train.py --train model/v2/data/train.txt --valid model/v2/data/valid.txt --out model/v2/checkpoint.pt --tokenizer model/v2/tokenizer.json --steps "${STEPS:-1000}" --width 128 --heads 4 --layers 4 --length 128 --batch 8
+      - name: Export VLM2
+        run: python model/v2/export.py --checkpoint model/v2/checkpoint.pt --tokenizer model/v2/tokenizer.json --out app/src/main/assets/vladlm2.bin
+      - name: Verify exported tensors and merges
+        run: python model/v2/verify_export.py --binary app/src/main/assets/vladlm2.bin --checkpoint model/v2/checkpoint.pt --tokenizer model/v2/tokenizer.json
+      - name: Build Android APK with v2 model
+        run: |
+          gradle --version || true
+          gradle :app:assembleDebug
+      - name: Verify APK contains exact VLM2 model
+        run: |
+          python - <<'PY'
+          import hashlib,zipfile
+          model=open('app/src/main/assets/vladlm2.bin','rb').read()
+          apk='app/build/outputs/apk/debug/app-debug.apk'
+          with zipfile.ZipFile(apk) as z:
+              embedded=z.read('assets/vladlm2.bin')
+          assert model==embedded, 'APK model bytes differ from exported VLM2'
+          print('PASS: APK embeds exact VLM2 model',len(model),'bytes',hashlib.sha256(model).hexdigest())
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VladAI-v2-APK
+          path: app/build/outputs/apk/debug/*.apk
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VladAI-v2-training
+          path: |
+            model/v2/checkpoint.pt
+            model/v2/checkpoint.last.pt
+            model/v2/checkpoint.metrics.jsonl
+            model/v2/tokenizer.json
+            app/src/main/assets/vladlm2.bin
+          retention-days: 7
