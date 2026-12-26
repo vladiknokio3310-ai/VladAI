@@ -1,0 +1,40 @@
+name: Train VladAI model
+on:
+  workflow_dispatch:
+    inputs:
+      steps:
+        description: Training steps (CPU)
+        required: true
+        default: '500'
+      batches:
+        description: Wikipedia batches of 10 articles
+        required: true
+        default: '5'
+permissions:
+  contents: read
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install PyTorch
+        run: pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Collect corpus
+        env:
+          BATCHES: ${{ inputs.batches }}
+        run: python model/autolearn.py --batches "$BATCHES" --collect-only
+      - name: Train small model
+        env:
+          STEPS: ${{ inputs.steps }}
+        run: python model/train.py --text model/corpus.txt --out model/checkpoint.pt --steps "$STEPS" --width 64 --heads 4 --layers 2 --length 64 --batch 8
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vladlm-checkpoint
+          path: |
+            model/checkpoint.pt
+            model/sources.jsonl
+          retention-days: 7
