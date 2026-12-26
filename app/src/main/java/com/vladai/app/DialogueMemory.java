@@ -20,7 +20,7 @@ public final class DialogueMemory {
  public String previousAnswer(){return turns.size()>=2?turns.get(turns.size()-1):"";}
  public boolean isFollowUp(String s){
   String t=s.toLowerCase(Locale.ROOT).trim().replaceAll("[?!.,]+$","");
-  return t.equals("подробнее")||t.equals("расскажи подробнее")||t.equals("продолжай")||t.equals("а подробнее");
+  return t.equals("поясни")||t.equals("объясни подробнее")||t.equals("а почему")||t.equals("почему")||t.equals("продолжи")||t.equals("можно подробнее")||t.equals("расскажи ещё")||t.equals("расскажи еще")||t.equals("подробнее")||t.equals("расскажи подробнее")||t.equals("продолжай")||t.equals("а подробнее");
  }
  public void clear(){turns.clear();prefs.edit().remove("turns").apply();}
 }
