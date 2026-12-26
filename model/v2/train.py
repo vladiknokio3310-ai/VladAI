@@ -27,7 +27,7 @@ class CausalBlock(nn.Module):
         a=F.scaled_dot_product_attention(q,k,v,is_causal=True)
         a=a.transpose(1,2).contiguous().view(b,t,w)
         x=x+self.drop(self.proj(a))
-        x=x+self.drop(self.fc2(F.gelu(self.fc1(self.norm2(x)))))
+        x=x+self.drop(self.fc2(F.gelu(self.fc1(self.norm2(x)), approximate="tanh")))
         return x
 
 class VladGPT(nn.Module):
