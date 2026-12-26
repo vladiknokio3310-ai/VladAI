@@ -21,12 +21,12 @@ public class MainActivity extends Activity {
  answers=new AnswerMemory(getSharedPreferences("answers",0));
  words=new WordMemory(getSharedPreferences("words",0));
 
- root=new LinearLayout(this);root.setOrientation(1);root.setBackgroundColor(0xff171717);root.setPadding(dp(12),dp(12),dp(12),dp(8));setContentView(root);
- TextView title=new TextView(this);title.setText("VladAI");title.setTextSize(25);title.setTextColor(0xffffffff);title.setPadding(dp(12),dp(8),0,dp(8));root.addView(title);
+ root=new LinearLayout(this);root.setOrientation(1);root.setBackgroundColor(0xff171717);root.setPadding(dp(8),dp(8),dp(8),dp(8));setContentView(root);
+ TextView title=new TextView(this);title.setText("VladAI");title.setTextSize(23);title.setTextColor(0xffffffff);title.setPadding(dp(12),dp(8),0,dp(8));root.addView(title);
  LinearLayout tools=new LinearLayout(this);root.addView(tools);
  research=chip("Научный поиск");tools.addView(research,new LinearLayout.LayoutParams(0,-2,1));
  Button teamButton=chip("Совместная работа");tools.addView(teamButton,new LinearLayout.LayoutParams(0,-2,1));
- Button learn=chip("Автообучение");root.addView(learn);
+ Button learn=chip("Автообучение");tools.addView(learn,new LinearLayout.LayoutParams(0,-2,1));
  scroll=new ScrollView(this);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
  history=new TextView(this);history.setTextSize(16);history.setTextColor(0xffeeeeee);history.setPadding(dp(12),dp(12),dp(12),dp(12));history.setLineSpacing(dp(3),1);history.setTextIsSelectable(true);scroll.addView(history);
  log=getSharedPreferences("chat",0).getString("log","VladAI: Привет! Чем помочь?\n");history.setText(log);
@@ -76,7 +76,7 @@ public class MainActivity extends Activity {
 
  int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
  android.graphics.drawable.GradientDrawable round(int color){android.graphics.drawable.GradientDrawable d=new android.graphics.drawable.GradientDrawable();d.setColor(color);d.setCornerRadius(dp(20));return d;}
- Button chip(String label){Button b=new Button(this);b.setText(label);b.setAllCaps(false);b.setTextColor(0xffffffff);b.setTextSize(13);b.setBackgroundTintList(null);b.setBackground(round(0xff343434));return b;}
+ Button chip(String label){Button b=new Button(this);b.setText(label);b.setAllCaps(false);b.setTextColor(0xffffffff);b.setTextSize(12);b.setMinWidth(0);b.setMinimumWidth(0);b.setPadding(dp(4),dp(4),dp(4),dp(4));b.setBackgroundTintList(null);b.setBackground(round(0xff343434));return b;}
  void autoMenu(){
   android.content.SharedPreferences p=getSharedPreferences("auto",0);
   EditText topic=new EditText(this);topic.setHint("Тема для изучения");topic.setText(p.getString("topic",""));
