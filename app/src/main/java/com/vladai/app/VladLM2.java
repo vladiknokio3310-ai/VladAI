@@ -61,7 +61,7 @@ public final class VladLM2 {
         for(float v:x)mean+=v;mean/=x.length;float variance=0;
         for(float v:x){float d=v-mean;variance+=d*d;}
         float inv=(float)(1.0/Math.sqrt(variance/x.length+1e-6));
-        for(int i=0;i<x.length;i++)y[i]=(x[i]-mean)*inv*g[i];return y;
+        for(int i=0;i<x.length;i++)y[i]=x[i]*inv*g[i];return y;
     }
     private static void add(float[] x,float[] y){for(int i=0;i<x.length;i++)x[i]+=y[i];}
     private float[] forward(List<Integer> ids){
