@@ -71,7 +71,7 @@ def main():
     p.add_argument("--heads",type=int,default=6);p.add_argument("--layers",type=int,default=6)
     p.add_argument("--length",type=int,default=256);p.add_argument("--batch",type=int,default=16)
     p.add_argument("--vocab-size",type=int,default=2048);p.add_argument("--dropout",type=float,default=.1)
-    p.add_argument("--lr",type=float,default=3e-4);p.add_argument("--seed",type=int,default=42)
+    p.add_argument("--lr",type=float,default=3e-4);p.add_argument("--seed",type=int,default=42);p.add_argument("--resume",action="store_true")
     a=p.parse_args()
     if min(a.steps,a.width,a.heads,a.layers,a.length,a.batch,a.vocab_size)<1: p.error("all dimensions must be positive")
     random.seed(a.seed);torch.manual_seed(a.seed)
@@ -84,12 +84,21 @@ def main():
     cfg=dict(vocab=tok.vocab_size,width=a.width,heads=a.heads,layers=a.layers,length=a.length,dropout=a.dropout)
     model=VladGPT(**cfg).to(device)
     optimizer=torch.optim.AdamW(model.parameters(),lr=a.lr,weight_decay=.1,betas=(.9,.95))
+    out=Path(a.out);out.parent.mkdir(parents=True,exist_ok=True)
+    last_path=out.with_suffix(".last.pt")
+    start_step=0;best=float("inf")
+    if a.resume and last_path.exists():
+        previous=torch.load(last_path,map_location="cpu",weights_only=True)
+        if previous["config"]!=cfg:raise ValueError("resume config differs from checkpoint")
+        model.load_state_dict(previous["state"]);optimizer.load_state_dict(previous["optimizer"])
+        start_step=int(previous["step"]);best=float(previous.get("best_val",float("inf")))
+        print("Resuming from step",start_step,"best validation",best,flush=True)
     scaler=torch.amp.GradScaler("cuda",enabled=device=="cuda")
     total=sum(x.numel() for x in model.parameters())
     print(json.dumps({"device":device,"parameters":total,"vocab":tok.vocab_size,"train_tokens":len(train),"valid_tokens":len(valid)}),flush=True)
-    best=float("inf");out=Path(a.out);out.parent.mkdir(parents=True,exist_ok=True)
     metrics=out.with_suffix(".metrics.jsonl")
-    for step in range(1,a.steps+1):
+    if start_step>=a.steps:raise SystemExit("checkpoint already reached requested --steps; increase --steps")
+    for step in range(start_step+1,a.steps+1):
         x,y=batches(train,a.length,a.batch,device)
         lr=a.lr*min(step/200,1.0)*0.5*(1+math.cos(math.pi*step/a.steps))
         for group in optimizer.param_groups:group["lr"]=lr
@@ -105,6 +114,7 @@ def main():
             if val<best:
                 best=val
                 torch.save({"config":cfg,"state":model.state_dict(),"step":step,"best_val":best,"tokenizer":a.tokenizer},out)
+            torch.save({"config":cfg,"state":model.state_dict(),"optimizer":optimizer.state_dict(),"step":step,"best_val":best},last_path)
             with metrics.open("a",encoding="utf-8") as f:f.write(json.dumps(row)+"\n")
             print(json.dumps(row),flush=True)
     print("best_validation_loss",best,"checkpoint",out)
