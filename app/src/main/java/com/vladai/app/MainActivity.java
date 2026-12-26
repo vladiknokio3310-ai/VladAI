@@ -69,7 +69,8 @@ public class MainActivity extends Activity {
  else if(s.startsWith("/учить ")){int n=core.train(s.substring(7));words.train(s.substring(7));reply="Обучение завершено. Обновлений: "+n;}
  else if(s.startsWith("/запомни ")) reply=answers.teach(s.substring(9))?"Ответ сохранён.":"Формат: /запомни вопрос => ответ";
  else if(s.equals("/статус")) reply="Обновлений весов: "+core.trainingSteps()+"; словарных связей: "+words.size()+"; ответов: "+answers.size()+"; фактов: "+facts.size()+"; знаний: "+knowledge.size();
- else { String query=s; if(dialogue.isFollowUp(s)&&!dialogue.previousQuestion().isEmpty())query=dialogue.previousQuestion(); reply=facts.get(s); if(reply==null)reply=answers.match(query); if(reply==null)reply=learned.find(query); if(reply==null)reply=concepts.find(query); if(reply==null)reply=knowledge.search(query); if(reply==null)reply=new Reasoning(learned,knowledge,facts,answers).respond(query); dialogue.add(s,reply); }
+ else if(dialogue.isFollowUp(s)) reply=dialogue.expandPrevious();
+ else { String query=s; reply=facts.get(s); if(reply==null)reply=answers.match(query); if(reply==null)reply=learned.find(query); if(reply==null)reply=concepts.find(query); if(reply==null)reply=knowledge.search(query); if(reply==null)reply=new Reasoning(learned,knowledge,facts,answers).respond(query); dialogue.add(s,reply); }
  log+="\nТы: "+s+"\nVladAI: "+reply+"\n"; if(log.length()>30000)log=log.substring(log.length()-30000);
  history.setText(log); getSharedPreferences("chat",0).edit().putString("log",log).apply(); scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));});
  }
