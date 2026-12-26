@@ -45,6 +45,12 @@ public final class Reasoning {
  }
  public Reasoning(LearningMemory l,KnowledgeBase k,FactMemory f,AnswerMemory a){lessons=l;knowledge=k;facts=f;answers=a;}
  public String respond(String question){
+  String social=question.toLowerCase(Locale.ROOT).replace('ё','е').trim().replaceAll("[!?,.]+$","");
+  if(social.matches("(привет|приветик|здравствуй|здравствуйте|здарова|хай)"))return "Привет! Рад тебя видеть. Чем займёмся?";
+  if(social.matches("(доброе утро|добрый день|добрый вечер)"))return "И тебе добрый день! Чем могу помочь?";
+  if(social.matches("(спасибо|благодарю|спасибо большое)"))return "Пожалуйста! Обращайся.";
+  if(social.matches("(пока|до свидания)"))return "Пока! Увидимся.";
+  if(social.matches("(кто ты|как тебя зовут|ты кто)"))return "Я VladAI — твой экспериментальный локальный ИИ-помощник.";
   String result=knowledge.search(question);
   if(result==null)result=facts.get(question);
   if(result==null)result=answers.match(question);
