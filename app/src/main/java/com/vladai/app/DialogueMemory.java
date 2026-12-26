@@ -1,0 +1,26 @@
+package com.vladai.app;
+import android.content.SharedPreferences;
+import org.json.*;
+import java.util.*;
+
+public final class DialogueMemory {
+ private final SharedPreferences prefs;
+ private final ArrayList<String> turns=new ArrayList<>();
+ public DialogueMemory(SharedPreferences p){
+  prefs=p;
+  try{JSONArray a=new JSONArray(p.getString("turns","[]"));for(int i=0;i<a.length();i++)turns.add(a.getString(i));}catch(Exception ignored){}
+ }
+ public void add(String user,String answer){
+  turns.add(user);turns.add(answer);
+  while(turns.size()>12)turns.remove(0);
+  JSONArray a=new JSONArray();for(String t:turns)a.put(t);
+  prefs.edit().putString("turns",a.toString()).apply();
+ }
+ public String previousQuestion(){return turns.size()>=2?turns.get(turns.size()-2):"";}
+ public String previousAnswer(){return turns.size()>=2?turns.get(turns.size()-1):"";}
+ public boolean isFollowUp(String s){
+  String t=s.toLowerCase(Locale.ROOT).trim().replaceAll("[?!.,]+$","");
+  return t.equals("подробнее")||t.equals("расскажи подробнее")||t.equals("продолжай")||t.equals("а подробнее");
+ }
+ public void clear(){turns.clear();prefs.edit().remove("turns").apply();}
+}
