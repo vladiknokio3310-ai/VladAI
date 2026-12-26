@@ -23,6 +23,12 @@ public final class DialogueMemory {
   for(int i=0;i+1<turns.size();i+=2)b.append("Ты: ").append(turns.get(i)).append("\nVladAI: ").append(turns.get(i+1)).append("\n");
   return b.toString();
  }
+ public String expandPrevious(){
+  String answer=previousAnswer();
+  if(answer.isEmpty())return "Сначала задай вопрос.";
+  if(answer.startsWith("Пока не знаю")||answer.startsWith("У меня пока недостаточно"))return "У меня пока нет дополнительных знаний. Уточни вопрос или запусти научный поиск.";
+  return "Вот что у меня уже есть по этой теме:\n"+answer+"\nДля новых подробностей запусти научный поиск или добавь урок.";
+ }
  public String previousAnswer(){return turns.size()>=2?turns.get(turns.size()-1):"";}
  public boolean isFollowUp(String s){
   String t=s.toLowerCase(Locale.ROOT).trim().replaceAll("[?!.,]+$","");
