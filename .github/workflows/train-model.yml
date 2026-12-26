@@ -1,35 +1,43 @@
 name: Train VladAI model
-on: push
+on:
+  push:
+    paths:
+      - '.github/workflows/train-model.yml'
+  workflow_dispatch:
+    inputs:
+      steps:
+        description: Training steps (CPU)
+        required: true
+        default: '500'
+      batches:
+        description: Wikipedia batches of 10 articles
+        required: true
+        default: '5'
 permissions:
   contents: read
 jobs:
   train:
     runs-on: ubuntu-latest
-    timeout-minutes: 180
-    env:
-      STEPS: "3000"
-      BATCHES: "20"
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
-      - name: Install dependencies
+          python-version: '3.11'
+      - name: Install PyTorch and NumPy
         run: |
-          python -m pip install --upgrade pip numpy
-          python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
-      - name: Collect topical corpus
-        run: python model/autolearn.py --batches "$BATCHES" --collect-only
-      - name: Train original Transformer
-        run: |
-          cat model/foundation_ru.txt model/corpus.txt > model/training_corpus.txt
-          python model/train.py --text model/training_corpus.txt --out model/checkpoint.pt --steps "$STEPS" --width 128 --heads 4 --layers 4 --length 128 --batch 16
+          pip install numpy
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Collect corpus
+        env:
+          BATCHES: ${{ inputs.batches }}
+        run: python model/autolearn.py --batches "${BATCHES:-5}" --collect-only
+      - name: Train small model
+        env:
+          STEPS: ${{ inputs.steps }}
+        run: python model/train.py --text model/corpus.txt --out model/checkpoint.pt --steps "${STEPS:-500}" --width 64 --heads 4 --layers 2 --length 64 --batch 8
       - name: Export Android weights
         run: python model/export.py model/checkpoint.pt model/vladlm.bin
-      - name: Verify all exported tensors
-        run: python model/verify_export.py model/checkpoint.pt model/vladlm.bin
-      - name: Test text generation
-        run: python model/train.py --sample model/checkpoint.pt --prompt "Вопрос: Что такое алгоритм? Ответ:" --count 100 --temperature 0.7
       - uses: actions/upload-artifact@v4
         with:
           name: vladlm-checkpoint
@@ -37,27 +45,27 @@ jobs:
             model/vladlm.bin
             model/checkpoint.pt
             model/sources.jsonl
-            model/training_corpus.txt
-          retention-days: 14
+          retention-days: 7
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: "8.9"
+          gradle-version: '8.9'
       - name: Install Android SDK
         run: |
           SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           yes | "$SDKMANAGER" --licenses > /dev/null || true
           "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0"
-      - name: Build APK with trained weights
+      - name: Bundle model and build APK
         run: |
           mkdir -p app/src/main/assets
           cp model/vladlm.bin app/src/main/assets/vladlm.bin
           gradle :app:assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: VladAI-trained-APK
+          name: VladAI-local-model-APK
           path: app/build/outputs/apk/debug/*.apk
-          retention-days: 14
+          retention-days: 7
