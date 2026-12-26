@@ -14,8 +14,15 @@ public final class KnowledgeBase {
  private String norm(String s){return s.toLowerCase(Locale.ROOT).trim().replaceAll("\\s+"," ");}
  private Set<String> tokens(String s){
   Set<String> t=new HashSet<>();
-  for(String w:norm(s).split("[^\\p{L}\\p{N}]+"))if(w.length()>1&&!STOP.contains(w))t.add(w);
+  for(String w:norm(s).split("[^\\p{L}\\p{N}]+"))if(w.length()>1&&!STOP.contains(w))t.add(stem(w));
   return t;
+ }
+ // Conservative Russian suffix normalization for matching inflected queries.
+ private String stem(String w){
+  if(w.length()<6||!w.matches("[а-яё]+"))return w;
+  String[] endings={"иями","ями","ами","ого","ему","ому","ыми","ими","иях","иях","ение","ения","ений","ов","ев","ам","ям","ах","ях","ом","ем","ой","ей","ую","юю","ая","яя","ое","ее","ые","ие","ый","ий","ым","им","ых","их","а","я","ы","и","у","ю","е"};
+  for(String e:endings)if(w.endsWith(e)&&w.length()-e.length()>=4)return w.substring(0,w.length()-e.length());
+  return w;
  }
  private void save(){JSONObject o=new JSONObject();try{for(Map.Entry<String,String> e:docs.entrySet())o.put(e.getKey(),e.getValue());}catch(Exception ignored){}prefs.edit().putString("docs",o.toString()).apply();}
  public boolean put(String pair){int i=pair.indexOf("=>");if(i<1)return false;String k=norm(pair.substring(0,i)),v=pair.substring(i+2).trim();if(k.isEmpty()||v.isEmpty())return false;docs.put(k,v);save();return true;}
