@@ -91,7 +91,7 @@ public class MainActivity extends Activity {
    send.setEnabled(false);
    new Thread(()->{
     String generated;
-    try{generated=languageModelV2.generate("<|user|>\\n"+question+"\\n<|assistant|>\\n",120,0.75f,40);}
+    try{generated=languageModelV2.generate("Ты: "+question+"\\nVladAI:",120,0.75f,40);}
     catch(Exception e){generated="Ошибка BPE-модели v2: "+e.getMessage();}
     final String answer=generated.isEmpty()?"Модель v2 пока не сформировала ответ.":generated;
     runOnUiThread(()->{dialogue.add(question,answer);append("VladAI v2: "+answer);send.setEnabled(true);});
@@ -147,7 +147,7 @@ public class MainActivity extends Activity {
   input.setText("");append("Ты: "+q+"\nVladAI: Генерирую локально…");
   new Thread(()->{
    String result;
-   try{if(languageModelV2!=null)result=languageModelV2.generate("<|user|>\\n"+q+"\\n<|assistant|>\\n",120,0.75f,40);else{VladLM model=languageModel!=null?languageModel:new VladLM(getApplicationContext());result=model.generate(q,100,0.72f,40);}}
+   try{if(languageModelV2!=null)result=languageModelV2.generate("Ты: "+q+"\\nVladAI:",120,0.75f,40);else{VladLM model=languageModel!=null?languageModel:new VladLM(getApplicationContext());result=model.generate(q,100,0.72f,40);}}
    catch(Exception e){result="Модель недоступна: "+e.getMessage()+". Нужна сборка с весами.";}
    final String a=result;runOnUiThread(()->append("VladAI (экспериментальная модель): "+a));
   }).start();
