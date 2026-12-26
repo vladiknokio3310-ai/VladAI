@@ -65,15 +65,19 @@ public final class VladLM {
   }
   return linear(norm(x[t-1],"norm"),"output",vocab);
  }
- public String generate(String prompt,int count){
+ public String generate(String prompt,int count){return generate(prompt,count,0.75f,40);}
+ public String generate(String prompt,int count,float temperature,int topK){
   Map<String,Integer> lookup=new HashMap<>();for(int i=0;i<vocab;i++)lookup.put(chars[i],i);
   ArrayList<Integer> ids=new ArrayList<>();prompt.codePoints().forEach(cp->{String s=new String(Character.toChars(cp));ids.add(lookup.containsKey(s)?lookup.get(s):0);});
   if(ids.isEmpty())ids.add(0);StringBuilder out=new StringBuilder();Random rng=new Random();
   for(int step=0;step<Math.min(count,160);step++){
    float[] a=logits(ids);float max=-Float.MAX_VALUE;for(float v:a)max=Math.max(max,v);
-   double sum=0;double[] prob=new double[vocab];for(int i=0;i<vocab;i++){prob[i]=Math.exp((a[i]-max)/0.8);sum+=prob[i];}
-   double r=rng.nextDouble()*sum;int next=vocab-1;for(int i=0;i<vocab;i++){r-=prob[i];if(r<=0){next=i;break;}}
-   ids.add(next);out.append(chars[next]);if(chars[next].equals("\n")&&step>20)break;
+   int k=Math.max(1,Math.min(topK,vocab));float[] sorted=a.clone();Arrays.sort(sorted);float cutoff=sorted[vocab-k];
+   double sum=0;double[] prob=new double[vocab];
+   for(int i=0;i<vocab;i++){if(a[i]<cutoff){prob[i]=0;continue;}prob[i]=Math.exp((a[i]-max)/Math.max(0.1f,temperature));sum+=prob[i];}
+   if(sum<=0)break;double r=rng.nextDouble()*sum;int next=vocab-1;
+   for(int i=0;i<vocab;i++){r-=prob[i];if(r<=0){next=i;break;}}
+   ids.add(next);out.append(chars[next]);if(chars[next].equals("\n")&&step>12)break;
   }return out.toString().trim();
  }
 }
