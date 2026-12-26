@@ -18,3 +18,9 @@ Enter a topic and press "Научный поиск". The app queries OpenAlex, E
 Answer lookup supports exact and conservative word-overlap matching. Text generation is a simple statistical model, not a large language model. Image/video generation and app control are not implemented.
 
 Build with Android SDK 35, JDK 17 and Gradle 8.9, or use GitHub Actions.
+
+
+## Совместная работа ИИ (1.1)
+Введи задачу, нажми «Совместная работа». В настройках участников укажи API-ключ, URL и ID модели минимум для двух сервисов. Поддержаны OpenAI, Claude (Anthropic), DeepSeek, Grok, Gemini и произвольный OpenAI-совместимый API. «Астра» требует адреса и модели совместимого сервиса; это не автоматическое подключение к приложению Astra. Доступность моделей зависит от провайдера.
+
+Задача отправляется выбранным настроенным сервисам, затем ответы передаются первому ответившему сервису для общего итога. При ошибках показывается статус. Запросы могут быть платными. Подписка на чат не заменяет API-ключ. Ключи хранятся в приватных данных приложения без дополнительного шифрования; не используй ключи на чужом устройстве. Не отправляй конфиденциальные данные.
