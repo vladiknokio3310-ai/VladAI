@@ -16,7 +16,7 @@ def main():
     tok=ByteBPE.load(a.tokenizer)
     model=VladGPT(**ck["config"]);model.load_state_dict(ck["state"]);model.eval()
     ids=tok.encode(a.prompt)
-    torch.manual_seed()
+    torch.manual_seed(42)
     for _ in range(a.max_new_tokens):
         x=torch.tensor([ids[-ck["config"]["length"]:]],dtype=torch.long)
         with torch.no_grad(): logits=model(x)[0,-1]/max(a.temperature,.05)
