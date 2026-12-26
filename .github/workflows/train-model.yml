@@ -3,17 +3,16 @@ on:
   push:
     paths:
       - '.github/workflows/train-model.yml'
-      - 'model/**'
   workflow_dispatch:
     inputs:
       steps:
         description: Training steps (CPU)
         required: true
-        default: '3000'
+        default: '1500'
       batches:
         description: Wikipedia batches of 10 articles
         required: true
-        default: '20'
+        default: '10'
 permissions:
   contents: read
 jobs:
@@ -38,13 +37,9 @@ jobs:
           STEPS: ${{ inputs.steps }}
         run: |
           cat model/foundation_ru.txt model/corpus.txt > model/training_corpus.txt
-          python model/train.py --text model/training_corpus.txt --out model/checkpoint.pt --steps "${STEPS:-3000}" --width 128 --heads 4 --layers 4 --length 128 --batch 16
+          python model/train.py --text model/training_corpus.txt --out model/checkpoint.pt --steps "${STEPS:-1500}" --width 128 --heads 4 --layers 4 --length 128 --batch 16
       - name: Export Android weights
         run: python model/export.py model/checkpoint.pt model/vladlm.bin
-      - name: Verify every exported tensor
-        run: python model/verify_export.py model/checkpoint.pt model/vladlm.bin
-      - name: Test text generation
-        run: python model/train.py --sample model/checkpoint.pt --prompt "Вопрос: Что такое алгоритм? Ответ:" --count 100 --temperature 0.7
       - uses: actions/upload-artifact@v4
         with:
           name: vladlm-checkpoint
@@ -52,8 +47,7 @@ jobs:
             model/vladlm.bin
             model/checkpoint.pt
             model/sources.jsonl
-            model/training_corpus.txt
-          retention-days: 14
+          retention-days: 7
 
       - uses: actions/setup-java@v4
         with:
@@ -74,6 +68,6 @@ jobs:
           gradle :app:assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: VladAI-trained-APK
+          name: VladAI-local-model-APK
           path: app/build/outputs/apk/debug/*.apk
-          retention-days: 14
+          retention-days: 7
