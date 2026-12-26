@@ -27,6 +27,7 @@ public final class KnowledgeBase {
  private void save(){JSONObject o=new JSONObject();try{for(Map.Entry<String,String> e:docs.entrySet())o.put(e.getKey(),e.getValue());}catch(Exception ignored){}prefs.edit().putString("docs",o.toString()).apply();}
  public boolean put(String pair){int i=pair.indexOf("=>");if(i<1)return false;String k=norm(pair.substring(0,i)),v=pair.substring(i+2).trim();if(k.isEmpty()||v.isEmpty())return false;docs.put(k,v);save();return true;}
  public boolean remove(String k){if(docs.remove(norm(k))==null)return false;save();return true;}
+ public boolean contains(String key){return docs.containsKey(norm(key));}
  public int size(){return docs.size();}
  public String list(){if(docs.isEmpty())return "База знаний пуста.";StringBuilder b=new StringBuilder();for(Map.Entry<String,String> e:docs.entrySet())b.append(e.getKey()).append(" => ").append(e.getValue()).append("\n");return b.toString();}
  public String search(String q){
