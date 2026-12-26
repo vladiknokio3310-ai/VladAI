@@ -17,6 +17,12 @@ public final class DialogueMemory {
   prefs.edit().putString("turns",a.toString()).apply();
  }
  public String previousQuestion(){for(int i=turns.size()-2;i>=0;i-=2)if(!isFollowUp(turns.get(i)))return turns.get(i);return "";}
+ public String recentContext(){
+  if(turns.isEmpty())return "История диалога пуста.";
+  StringBuilder b=new StringBuilder();
+  for(int i=0;i+1<turns.size();i+=2)b.append("Ты: ").append(turns.get(i)).append("\\nVladAI: ").append(turns.get(i+1)).append("\\n");
+  return b.toString();
+ }
  public String previousAnswer(){return turns.size()>=2?turns.get(turns.size()-1):"";}
  public boolean isFollowUp(String s){
   String t=s.toLowerCase(Locale.ROOT).trim().replaceAll("[?!.,]+$","");
