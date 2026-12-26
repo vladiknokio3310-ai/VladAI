@@ -11,13 +11,13 @@ on:
       steps:
         description: Total training steps
         required: true
-        default: '3000'
+        default: '100000'
 permissions:
   contents: read
 jobs:
   train-v2:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 360
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -35,7 +35,19 @@ jobs:
         env:
           STEPS: ${{ inputs.steps }}
         run: |
-          python model/v2/train.py --train model/v2/data/train.txt --valid model/v2/data/valid.txt --out model/v2/checkpoint.pt --tokenizer model/v2/tokenizer.json --steps "${STEPS:-3000}" --width 128 --heads 4 --layers 4 --length 128 --batch 8
+          python model/v2/train.py --train model/v2/data/train.txt --valid model/v2/data/valid.txt --out model/v2/checkpoint.pt --tokenizer model/v2/tokenizer.json --steps "${STEPS:-100000}" --width 128 --heads 4 --layers 4 --length 128 --batch 8
+      - name: Preserve training checkpoint even if a later step fails
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: VladAI-v2-training-progress
+          path: |
+            model/v2/checkpoint.pt
+            model/v2/checkpoint.last.pt
+            model/v2/checkpoint.metrics.jsonl
+            model/v2/tokenizer.json
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Smoke-test trained checkpoint on CPU
         run: python model/v2/smoke_test.py --checkpoint model/v2/checkpoint.pt --tokenizer model/v2/tokenizer.json
       - name: Export VLM2
