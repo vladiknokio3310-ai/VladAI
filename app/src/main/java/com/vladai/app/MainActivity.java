@@ -22,8 +22,8 @@ public class MainActivity extends Activity {
  words=new WordMemory(getSharedPreferences("words",0));
 
  root=new LinearLayout(this);root.setOrientation(1);root.setBackgroundColor(0xffffffff);root.setPadding(dp(8),dp(8),dp(8),dp(8));setContentView(root);
- TextView title=new TextView(this);title.setText("VladAI");title.setTextSize(23);title.setTextColor(0xff171717);title.setPadding(dp(12),dp(8),0,dp(8));root.addView(title);
- Button menu=chip("☰  Меню");root.addView(menu);
+ TextView title=new TextView(this);title.setText("VladAI");title.setTextSize(23);title.setTextColor(0xff171717);title.setPadding(dp(12),dp(8),0,dp(8));LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);root.addView(header); Button menuHeader=chip("☰");header.addView(menuHeader);header.addView(title,new LinearLayout.LayoutParams(0,-2,1));
+ Button menu=chip("☰  Меню");
  research=chip("Научный поиск");
  Button teamButton=chip("Совместная работа");
  Button learn=chip("Автообучение");
@@ -31,7 +31,7 @@ public class MainActivity extends Activity {
  history=new TextView(this);history.setTextSize(16);history.setTextColor(0xff202123);history.setPadding(dp(12),dp(12),dp(12),dp(12));history.setLineSpacing(dp(3),1);history.setTextIsSelectable(true);scroll.addView(history);
  log=getSharedPreferences("chat",0).getString("log","VladAI: Привет! Чем помочь?\n");history.setText(log);
  LinearLayout composer=new LinearLayout(this);composer.setGravity(Gravity.CENTER_VERTICAL);root.addView(composer);
- input=new EditText(this);input.setHint("Сообщение VladAI…");input.setHintTextColor(0xff777777);input.setTextColor(0xff171717);input.setMaxLines(5);input.setBackground(round(0xfff0f0f0));input.setPadding(dp(14),dp(10),dp(14),dp(10));composer.addView(input,new LinearLayout.LayoutParams(0,-2,1));
+ input=new EditText(this);input.setHint("Спроси что угодно…");input.setHintTextColor(0xff777777);input.setTextColor(0xff171717);input.setMaxLines(5);input.setBackground(round(0xfff0f0f0));input.setPadding(dp(14),dp(10),dp(14),dp(10));composer.addView(input,new LinearLayout.LayoutParams(0,-2,1));
  Button send=chip("➤");composer.addView(send);
  research.setOnClickListener(v->{String q=input.getText().toString().trim();if(q.isEmpty()){input.setError("Введи тему исследования");return;}input.setText("");research.setEnabled(false);append("Ты: "+q+"\nVladAI: Ищу публикации…");new Thread(()->{String result;try{result=Research.run(q);}catch(Exception e){result="Ошибка поиска: "+e.getMessage();}final String answer=result;runOnUiThread(()->{append("VladAI: "+answer);research.setEnabled(true);
  if(answer.contains("Источники и аннотации:")){
@@ -44,9 +44,12 @@ public class MainActivity extends Activity {
  });}).start();});
  team=new TeamAI(getSharedPreferences("team",0));teamButton.setOnClickListener(v->teamMenu());
  learn.setOnClickListener(v->autoMenu());
- menu.setOnClickListener(v->showMenu(research,teamButton,learn,send));
+ menuHeader.setOnClickListener(v->showMenu(research,teamButton,learn,send));
  autoStart();
  send.setOnClickListener(v->{String s=input.getText().toString().trim(); if(s.isEmpty())return; input.setText("");
+ if(s.toLowerCase(java.util.Locale.ROOT).matches("(сделаешь|напишешь|можешь написать) (скрипт|код)[?!. ]*")){
+  append("Ты: "+s+"\nVladAI: Да! Что должен делать скрипт?");return;
+ }
  String reply;
  if(s.equals("/помощь")) reply="/связь понятие => объяснение; /связи; /удалисвязь понятие; /урок вопрос => ответ — сохранить проверенный урок; /уроки; /забылурок вопрос; /учить текст — обучение; /запомни вопрос => ответ; /забудь вопрос; /статус; /очистить — очистить чат; /факт ключ => значение; /факты; /удалифакт ключ; /дайфакт ключ; /знание вопрос => ответ; /знания; /удализнание вопрос; /контекст; /сбросконтекста.";
  else if(s.startsWith("/связь ")) reply=concepts.teach(s.substring(7))?"Связь сохранена.":"Формат: /связь понятие => объяснение";
@@ -70,7 +73,24 @@ public class MainActivity extends Activity {
  else if(s.startsWith("/запомни ")) reply=answers.teach(s.substring(9))?"Ответ сохранён.":"Формат: /запомни вопрос => ответ";
  else if(s.equals("/статус")) reply="Обновлений весов: "+core.trainingSteps()+"; словарных связей: "+words.size()+"; ответов: "+answers.size()+"; фактов: "+facts.size()+"; знаний: "+knowledge.size();
  else if(dialogue.isFollowUp(s)) reply=dialogue.expandPrevious();
- else { String query=s; reply=facts.get(s); if(reply==null)reply=answers.match(query); if(reply==null)reply=learned.find(query); if(reply==null)reply=concepts.find(query); if(reply==null)reply=knowledge.search(query); if(reply==null)reply=new Reasoning(learned,knowledge,facts,answers).respond(query); dialogue.add(s,reply); }
+ else { String query=s; reply=facts.get(s); if(reply==null)reply=answers.match(query); if(reply==null)reply=learned.find(query); if(reply==null)reply=concepts.find(query); if(reply==null)reply=knowledge.search(query); if(reply==null)reply=new Reasoning(learned,knowledge,facts,answers).respond(query); if(reply!=null && reply.startsWith("Пока не знаю достоверного ответа")){
+   append("Ты: "+s+"\nVladAI: Попробую найти информацию…");
+   final String question=s;
+   send.setEnabled(false);
+   new Thread(()->{
+    String found;
+    try{found=Research.run(question);}catch(Exception e){found="Поиск недоступен. Проверь интернет.";}
+    final String result=found;
+    runOnUiThread(()->{
+     if(result.contains("Источники и аннотации:")){
+      knowledge.put(question+" => "+result);
+      append("VladAI: Нашёл материалы по вопросу.\n"+result);
+     }else append("VladAI: "+result);
+     send.setEnabled(true);
+    });
+   }).start();return;
+  }
+  dialogue.add(s,reply); }
  log+="\nТы: "+s+"\nVladAI: "+reply+"\n"; if(log.length()>30000)log=log.substring(log.length()-30000);
  history.setText(log); getSharedPreferences("chat",0).edit().putString("log",log).apply(); scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));});
  }
