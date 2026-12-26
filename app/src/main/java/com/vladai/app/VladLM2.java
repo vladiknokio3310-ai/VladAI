@@ -57,10 +57,9 @@ public final class VladLM2 {
         for(int i=0;i<out;i++){float s=b==null?0:b[i];int off=i*x.length;for(int j=0;j<x.length;j++)s+=m[off+j]*x[j];y[i]=s;}return y;
     }
     private float[] norm(float[] x,String key){
-        float[] g=weight(key+".scale"),y=new float[x.length];float mean=0;
-        for(float v:x)mean+=v;mean/=x.length;float variance=0;
-        for(float v:x){float d=v-mean;variance+=d*d;}
-        float inv=(float)(1.0/Math.sqrt(variance/x.length+1e-6));
+        float[] g=weight(key+".scale"),y=new float[x.length];float meanSquare=0;
+        for(float v:x)meanSquare+=v*v;meanSquare/=x.length;
+        float inv=(float)(1.0/Math.sqrt(meanSquare+1e-6));
         for(int i=0;i<x.length;i++)y[i]=x[i]*inv*g[i];return y;
     }
     private static void add(float[] x,float[] y){for(int i=0;i<x.length;i++)x[i]+=y[i];}
@@ -92,7 +91,7 @@ public final class VladLM2 {
         for(byte b:raw)ids.add(b&255);
         while(ids.size()>1){
             int best=-1,rank=Integer.MAX_VALUE;
-            for(int i=0;i<ids.size()-1;i++){int a=ids.get(i),b=ids.get(i+1);if(a>=256||b>=256)continue;
+            for(int i=0;i<ids.size()-1;i++){int a=ids.get(i),b=ids.get(i+1);
                 Integer id=mergeRanks.get((((long)a)<<32)|(b&0xffffffffL));if(id!=null&&id-256<rank){rank=id-256;best=i;}}
             if(best<0)break;ids.set(best,256+rank);ids.remove(best+1);
         }
