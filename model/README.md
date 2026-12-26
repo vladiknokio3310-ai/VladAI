@@ -43,3 +43,17 @@ Workflow `.github/workflows/train-model.yml` собирает тематичес
 - Ordinary greetings and social messages are handled before the experimental character-level model.
 - The raw model is available only through `/модель <prompt>` while its quality is being evaluated. It is not presented as a reliable conversational assistant yet.
 - Automatic research collection is opt-in and disabled on first launch. Collected papers are reference material; collecting them does not update neural-network weights.
+
+
+## VladAI v2 — BPE and instruction-training track
+
+The isolated `model/v2/` track is a new decoder-only model trained from random initialization, with no imported model weights and no external AI inference API.
+
+- `data/instructions.jsonl`: curated Russian instruction/answer seed examples.
+- `prepare_data.py`: formats examples and makes a deterministic 90/10 train/validation split.
+- `tokenizer.py`: trains a byte-level BPE vocabulary. The base alphabet is all 256 UTF-8 bytes, so unseen Unicode text can be encoded without an unknown-character fallback.
+- `train.py`: pre-norm causal Transformer with RMSNorm, tied input/output embeddings, dropout, AdamW, warmup + cosine learning-rate schedule, gradient clipping, validation loss, perplexity and best-checkpoint saving.
+- `smoke_test.py`: checks Unicode round trips, checkpoint loading and finite forward passes.
+- `.github/workflows/v2-model.yml`: runs a small CPU training job and uploads a test checkpoint.
+
+This is an experimental training track, not yet the model shipped in the Android APK. The current Android runtime understands VLM1 character-token checkpoints. V2 needs a matching BPE inference/export format and on-device performance tests before it can safely replace the existing APK model. The CI-sized model is only a pipeline test, not a capable assistant.
