@@ -1,7 +1,7 @@
 """Train VladLM from scratch. No pretrained weights or external AI API.
 Example: python model/train.py --text model/corpus.txt --out model/checkpoint.pt
 """
-import argparse, math, os, random, tempfile
+import argparse, json, math, os, random, tempfile
 import torch
 from torch import nn
 from torch.nn import functional as F
@@ -77,6 +77,7 @@ def main():
     p.add_argument("--heads",type=int,default=4); p.add_argument("--layers",type=int,default=4)
     p.add_argument("--temperature",type=float,default=0.8); p.add_argument("--top-k",type=int,default=40)
     p.add_argument("--count",type=int,default=200); p.add_argument("--resume",action="store_true")
+    p.add_argument("--metrics-out",default="model/metrics.jsonl")
     a=p.parse_args()
     device="cuda" if torch.cuda.is_available() else "cpu"
     torch.manual_seed(42); random.seed(42)
@@ -108,6 +109,14 @@ def main():
         start=int(ck.get("step",0))
     print("Device:",device,"parameters:",sum(x.numel() for x in model.parameters()),"chars:",len(chars),"corpus:",len(data),"resume:",start,flush=True)
     model.train()
+    best_val=float("inf")
+    if a.resume and os.path.exists(a.out+".best.pt"):
+        best_ck=torch.load(a.out+".best.pt",map_location="cpu",weights_only=True)
+        best_val=float(best_ck.get("best_val",best_ck.get("loss",float("inf"))))
+    metrics_path=a.metrics_out
+    if metrics_path:
+        os.makedirs(os.path.dirname(os.path.abspath(metrics_path)),exist_ok=True)
+        if not a.resume and os.path.exists(metrics_path): os.remove(metrics_path)
     for step in range(start,start+a.steps):
         starts=torch.randint(max(1,len(train_data)-a.length-1),(a.batch,))
         x=torch.stack([train_data[i:i+a.length] for i in starts]).to(device)
@@ -117,7 +126,17 @@ def main():
         torch.nn.utils.clip_grad_norm_(model.parameters(),1.0); optimizer.step()
         if step%250==0 or step==start+a.steps-1:
             val=evaluate(model,val_data,a.length,a.batch,device)
-            print(f"step={step+1} train_loss={loss.item():.4f} val_loss={val:.4f} perplexity={math.exp(min(val,20)):.2f}",flush=True)
+            improved=val<best_val
+            if improved: best_val=val
+            record={"step":step+1,"train_loss":float(loss.item()),"val_loss":float(val),"perplexity":float(math.exp(min(val,20))),"best_val_loss":float(best_val),"best_checkpoint":bool(improved)}
+            print(json.dumps(record,ensure_ascii=False),flush=True)
             save_checkpoint(a.out,model,optimizer,chars,config,step+1,val)
-    print("Saved",a.out,flush=True)
+            if improved:
+                save_checkpoint(a.out+".best.pt",model,optimizer,chars,config,step+1,val)
+                best_ck=torch.load(a.out+".best.pt",map_location="cpu",weights_only=False)
+                best_ck["best_val"]=best_val
+                torch.save(best_ck,a.out+".best.pt")
+            if metrics_path:
+                with open(metrics_path,"a",encoding="utf-8") as mf: mf.write(json.dumps(record,ensure_ascii=False)+"\\n")
+    print("Saved latest:",a.out,"best:",a.out+".best.pt","best_val_loss:",best_val,flush=True)
 if __name__=="__main__": main()
