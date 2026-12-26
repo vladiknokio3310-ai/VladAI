@@ -9,15 +9,16 @@ public class MainActivity extends Activity {
  public void onCreate(Bundle b){super.onCreate(b);
  core=new NeuralCore(getSharedPreferences("core",0));
  root=new LinearLayout(this); root.setOrientation(1); root.setPadding(24,32,24,24); setContentView(root);
- TextView title=new TextView(this); title.setText("VladAI • 0.2"); title.setTextSize(26); root.addView(title);
+ TextView title=new TextView(this); title.setText("VladAI • 0.3"); title.setTextSize(26); root.addView(title);
  scroll=new ScrollView(this); root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
  history=new TextView(this); history.setTextSize(18); scroll.addView(history);
  log=getSharedPreferences("chat",0).getString("log","VladAI: Привет! Для обучения напиши /учить и текст.\n"); history.setText(log);
- input=new EditText(this); input.setHint("Сообщение или /учить текст"); root.addView(input);
+ input=new EditText(this); input.setHint("/учить текст или /статус"); root.addView(input);
  Button send=new Button(this); send.setText("Отправить"); root.addView(send);
  send.setOnClickListener(v->{String s=input.getText().toString().trim(); if(s.isEmpty())return; input.setText("");
  String reply;
  if(s.startsWith("/учить ")){int n=core.train(s.substring(7));reply="Обучение завершено. Обновлений: "+n;}
+ else if(s.equals("/статус")) reply="Обновлений весов: "+core.trainingSteps();
  else reply=core.generate(s);
  log+="\nТы: "+s+"\nVladAI: "+reply+"\n"; if(log.length()>30000)log=log.substring(log.length()-30000);
  history.setText(log); getSharedPreferences("chat",0).edit().putString("log",log).apply(); scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));});
