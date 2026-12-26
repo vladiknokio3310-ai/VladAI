@@ -107,10 +107,21 @@ public class MainActivity extends Activity {
  int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
  android.graphics.drawable.GradientDrawable round(int color){android.graphics.drawable.GradientDrawable d=new android.graphics.drawable.GradientDrawable();d.setColor(color);d.setCornerRadius(dp(20));return d;}
  Button chip(String label){Button b=new Button(this);b.setText(label);b.setAllCaps(false);b.setTextColor(0xff202123);b.setTextSize(12);b.setMinWidth(0);b.setMinimumWidth(0);b.setPadding(dp(4),dp(4),dp(4),dp(4));b.setBackgroundTintList(null);b.setBackground(round(0xffeeeeee));return b;}
+ void localModel(){
+  String q=input.getText().toString().trim();
+  if(q.isEmpty()){input.setError("Сначала введи текст");return;}
+  input.setText("");append("Ты: "+q+"\nVladAI: Генерирую локально…");
+  new Thread(()->{
+   String result;
+   try{result=new VladLM(getApplicationContext()).generate(q,100);}
+   catch(Exception e){result="Модель недоступна: "+e.getMessage()+". Нужна сборка с весами.";}
+   final String a=result;runOnUiThread(()->append("VladAI (экспериментальная модель): "+a));
+  }).start();
+ }
  void showMenu(Button research,Button teamButton,Button learn,Button send){
   new android.app.AlertDialog.Builder(this).setTitle("Меню VladAI")
-   .setItems(new String[]{"Научный поиск","Совместная работа","Приложения","Автообучение","Команды"},(d,w)->{
-    if(w==0)research.performClick();else if(w==1)teamButton.performClick();else if(w==2)appsMenu();else if(w==3)learn.performClick();else{input.setText("/помощь");send.performClick();}
+   .setItems(new String[]{"Научный поиск","Совместная работа","Приложения","Автообучение","Команды","Локальная нейросеть"},(d,w)->{
+    if(w==0)research.performClick();else if(w==1)teamButton.performClick();else if(w==2)appsMenu();else if(w==3)learn.performClick();else if(w==5)localModel();else{input.setText("/помощь");send.performClick();}
    }).show();
  }
  void appsMenu(){
