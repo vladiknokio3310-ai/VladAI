@@ -96,28 +96,17 @@ public class MainActivity extends Activity {
     runOnUiThread(()->{dialogue.add(question,answer);append("VladAI: "+answer);send.setEnabled(true);});
    }).start();return;
   }
-  if(reply==null)reply=new Reasoning(learned,knowledge,facts,answers).respond(query); if(reply!=null && reply.startsWith("Пока не знаю достоверного ответа")){
-   append("Ты: "+s+"\nVladAI: Попробую найти информацию…");
-   final String question=s;
-   send.setEnabled(false);
-   new Thread(()->{
-    String found;
-    try{found=Research.run(question);}catch(Exception e){found="Поиск недоступен. Проверь интернет.";}
-    final String result=found;
-    runOnUiThread(()->{
-     if(result.contains("Источники и аннотации:")){
-      knowledge.put(question+" => "+result);
-      append("VladAI: Нашёл материалы по вопросу.\n"+result);
-     }else append("VladAI: "+result);
-     send.setEnabled(true);
-    });
-   }).start();return;
-  }
+  if(reply==null)reply=new Reasoning(learned,knowledge,facts,answers).respond(query); if(reply==null)reply="Пока не знаю ответа. Можешь уточнить вопрос или отдельно запустить научный поиск.";
   dialogue.add(s,reply); }
  log+="\nТы: "+s+"\nVladAI: "+reply+"\n"; if(log.length()>30000)log=log.substring(log.length()-30000);
  history.setText(log); getSharedPreferences("chat",0).edit().putString("log",log).apply(); scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));});
  }
 
+ boolean isSmallTalk(String s){
+  String q=s.toLowerCase(java.util.Locale.ROOT).replace('ё','е').trim()
+   .replaceAll("[!?,.]+$","").replaceAll("\\s+"," ");
+  return q.matches("(привет|приветик|здравствуй|здравствуйте|здарова|хай|доброе утро|добрый день|добрый вечер|как дела|как ты|спасибо|благодарю|пока|до свидания|кто ты|как тебя зовут|ты кто|что ты умеешь|чем можешь помочь)");
+ }
  int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
  android.graphics.drawable.GradientDrawable round(int color){android.graphics.drawable.GradientDrawable d=new android.graphics.drawable.GradientDrawable();d.setColor(color);d.setCornerRadius(dp(20));return d;}
  Button chip(String label){Button b=new Button(this);b.setText(label);b.setAllCaps(false);b.setTextColor(0xff202123);b.setTextSize(12);b.setMinWidth(0);b.setMinimumWidth(0);b.setPadding(dp(4),dp(4),dp(4),dp(4));b.setBackgroundTintList(null);b.setBackground(round(0xffeeeeee));return b;}
