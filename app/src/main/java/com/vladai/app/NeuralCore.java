@@ -44,10 +44,11 @@ public final class NeuralCore {
   prefs.edit().putString("weights",a.toString()).putString("context",obj.toString()).putInt("steps",steps).apply();
  }
  public boolean trained(){return steps>0;}
+ public int trainingSteps(){return steps;}
  public String generate(String prompt){
   if(!trained())return "Сначала обучи ядро: /учить текст.";
-  String s=prompt.toLowerCase(Locale.ROOT);int a=0,z=-1;
-  for(int i=s.length()-1;i>=0;i--){int t=idx(s.charAt(i));if(t>=0){if(a==0&&z==-1){a=t;z=-2;}else{z=t;break;}}}
+  String s=prompt.toLowerCase(Locale.ROOT);int a=0,z=-1;boolean found=false;
+  for(int i=s.length()-1;i>=0;i--){int t=idx(s.charAt(i));if(t>=0){if(!found){a=t;found=true;}else{z=t;break;}}}
   Random r=new Random();StringBuilder out=new StringBuilder();
   for(int k=0;k<120;k++){
    float[] p=probs(a);int[] c=z>=0?context.get(z*n+a):null;
