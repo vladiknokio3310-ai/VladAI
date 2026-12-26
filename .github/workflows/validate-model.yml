@@ -32,9 +32,9 @@ jobs:
           pip install numpy
           pip install torch --index-url https://download.pytorch.org/whl/cpu
       - name: Verify checkpoint can generate on CPU
-        run: python model/smoke_test.py artifacts/model/checkpoint.pt --tokens 80
+        run: python model/smoke_test.py artifacts/model/checkpoint.pt.best.pt --tokens 80
       - name: Verify every exported tensor
-        run: python model/verify_export.py artifacts/model/checkpoint.pt artifacts/model/vladlm.bin
+        run: python model/verify_export.py artifacts/model/checkpoint.pt.best.pt artifacts/model/vladlm.bin
       - name: Verify trained weights are inside APK
         run: |
           python - <<'PY'
