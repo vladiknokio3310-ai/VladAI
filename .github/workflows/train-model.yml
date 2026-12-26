@@ -1,44 +1,29 @@
 name: Train VladAI model
-on:
-  push:
-    paths:
-      - '.github/workflows/train-model.yml'
-      - 'model/**'
-  workflow_dispatch:
-    inputs:
-      steps:
-        description: Training steps
-        required: true
-        default: '3000'
-      batches:
-        description: Number of topical Wikipedia searches
-        required: true
-        default: '20'
+on: push
 permissions:
   contents: read
 jobs:
   train:
     runs-on: ubuntu-latest
     timeout-minutes: 180
+    env:
+      STEPS: "3000"
+      BATCHES: "20"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
+          python-version: "3.11"
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip numpy
           python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
       - name: Collect topical corpus
-        env:
-          BATCHES: ${{ inputs.batches }}
-        run: python model/autolearn.py --batches "${BATCHES:-20}" --collect-only
+        run: python model/autolearn.py --batches "$BATCHES" --collect-only
       - name: Train original Transformer
-        env:
-          STEPS: ${{ inputs.steps }}
         run: |
           cat model/foundation_ru.txt model/corpus.txt > model/training_corpus.txt
-          python model/train.py --text model/training_corpus.txt --out model/checkpoint.pt --steps "${STEPS:-3000}" --width 128 --heads 4 --layers 4 --length 128 --batch 16
+          python model/train.py --text model/training_corpus.txt --out model/checkpoint.pt --steps "$STEPS" --width 128 --heads 4 --layers 4 --length 128 --batch 16
       - name: Export Android weights
         run: python model/export.py model/checkpoint.pt model/vladlm.bin
       - name: Verify all exported tensors
@@ -57,10 +42,10 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: "17"
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.9'
+          gradle-version: "8.9"
       - name: Install Android SDK
         run: |
           SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
