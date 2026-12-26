@@ -1,0 +1,50 @@
+name: Validate VladAI model package
+on:
+  workflow_run:
+    workflows: ["Train VladAI model"]
+    types: [completed]
+permissions:
+  actions: read
+  contents: read
+jobs:
+  validate:
+    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: vladlm-checkpoint
+          path: artifacts/model
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: VladAI-local-model-APK
+          path: artifacts/apk
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install model validator
+        run: |
+          pip install numpy
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Verify every exported tensor
+        run: python model/verify_export.py artifacts/model/checkpoint.pt artifacts/model/vladlm.bin
+      - name: Verify trained weights are inside APK
+        run: |
+          python - <<'PY'
+          import hashlib, pathlib, zipfile
+          model = pathlib.Path("artifacts/model/vladlm.bin").read_bytes()
+          apks = list(pathlib.Path("artifacts/apk").glob("*.apk"))
+          assert apks, "No APK artifact was downloaded"
+          expected = hashlib.sha256(model).hexdigest()
+          for apk in apks:
+              with zipfile.ZipFile(apk) as z:
+                  embedded = z.read("assets/vladlm.bin")
+              actual = hashlib.sha256(embedded).hexdigest()
+              assert actual == expected, f"Model mismatch in {apk.name}"
+              print(f"PASS: {apk.name} contains the exact trained model ({len(model)} bytes)")
+          PY
