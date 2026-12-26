@@ -57,3 +57,16 @@ The isolated `model/v2/` track is a new decoder-only model trained from random i
 - `.github/workflows/v2-model.yml`: runs a small CPU training job and uploads a test checkpoint.
 
 This is an experimental training track, not yet the model shipped in the Android APK. The current Android runtime understands VLM1 character-token checkpoints. V2 needs a matching BPE inference/export format and on-device performance tests before it can safely replace the existing APK model. The CI-sized model is only a pipeline test, not a capable assistant.
+
+
+## VladAI v2 Android runtime
+
+The v2 path now has a native CPU inference implementation:
+
+- `model/v2/export.py` writes the `VLM2` binary: model config, ordered BPE merges, named float32 tensors.
+- `model/v2/verify_export.py` compares every exported tensor against the checkpoint and checks the exact end of the file.
+- `app/src/main/java/com/vladai/app/VladLM2.java` loads `assets/vladlm2.bin`, rebuilds the BPE vocabulary, tokenizes UTF-8 text, runs causal attention + RMSNorm + tanh-GELU blocks, and generates with temperature/top-k on CPU.
+- `MainActivity` tries to load v2 when the asset exists. The experimental command `/модель2 <текст>` tests it without making the unproven model the default answer engine. The menu's local model entry also prefers v2 when available.
+- `.github/workflows/v2-model.yml` trains a small CI checkpoint, tests generation, exports and verifies VLM2, builds the Android APK, and checks that the APK contains the exact exported binary.
+
+The push-triggered CI model uses only a tiny number of steps to test the pipeline. It is not a useful assistant checkpoint. The APK produced by that job is a runtime/packaging test only. Increase the training corpus and train for substantially longer before judging answer quality. V2 remains separate from the existing V1 release until real-device speed, memory, and answer-quality tests pass.
