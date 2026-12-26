@@ -20,7 +20,7 @@ public final class DialogueMemory {
  public String recentContext(){
   if(turns.isEmpty())return "История диалога пуста.";
   StringBuilder b=new StringBuilder();
-  for(int i=0;i+1<turns.size();i+=2)b.append("Ты: ").append(turns.get(i)).append("\\nVladAI: ").append(turns.get(i+1)).append("\\n");
+  for(int i=0;i+1<turns.size();i+=2)b.append("Ты: ").append(turns.get(i)).append("\nVladAI: ").append(turns.get(i+1)).append("\n");
   return b.toString();
  }
  public String previousAnswer(){return turns.size()>=2?turns.get(turns.size()-1):"";}
