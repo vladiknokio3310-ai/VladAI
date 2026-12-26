@@ -50,6 +50,11 @@ public final class Reasoning {
   if(result==null)result=answers.match(question);
   if(result==null)result=lessons.find(question);
   if(result!=null&&!result.trim().isEmpty())return result;
+  String q=question.toLowerCase(Locale.ROOT).trim();
+  if(q.contains("как дела"))return "Всё хорошо, я готов помочь. А ты чем занимаешься?";
+  if(q.contains("напиши")||q.contains("сделай")||q.contains("создай")){
+   if(q.contains("скрипт")||q.contains("код")||q.contains("программ"))return "Давай напишем. Что программа должна делать?";
+  }
   switch(intent(question)){
    case "greeting":return "Привет! Чем помочь?";
    case "thanks":return "Пожалуйста!";
