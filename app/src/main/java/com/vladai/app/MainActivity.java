@@ -17,7 +17,7 @@ public class MainActivity extends Activity {
  answers=new AnswerMemory(getSharedPreferences("answers",0));
  words=new WordMemory(getSharedPreferences("words",0));
  root=new LinearLayout(this); root.setOrientation(1); root.setPadding(24,32,24,24); setContentView(root);
- TextView title=new TextView(this); title.setText("VladAI • 1.2"); title.setTextSize(26); root.addView(title);
+ TextView title=new TextView(this); title.setText("VladAI • 1.3"); title.setTextSize(26); root.addView(title);
  scroll=new ScrollView(this); root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
  history=new TextView(this); history.setTextSize(18); scroll.addView(history);
  log=getSharedPreferences("chat",0).getString("log","VladAI: Привет! Для обучения напиши /учить и текст.\n"); history.setText(log);
@@ -79,7 +79,7 @@ public class MainActivity extends Activity {
   for(int i=0;i<selected.length;i++)if(!team.key(i).isEmpty()){selected[i]=true;count++;names.append(TeamAI.NAMES[i]).append(", ");}
   if(count<2){new android.app.AlertDialog.Builder(this).setMessage("Настрой минимум два API-ключа.").setPositiveButton("Настроить",(d,w)->configureTeam()).setNegativeButton("Отмена",null).show();return;}
   new android.app.AlertDialog.Builder(this).setTitle("Отправить задачу команде?")
-   .setMessage("Задача будет отправлена: "+names+". Для общего итога ответы будут переданы первому участнику. API могут быть платными.")
+   .setMessage("Задача будет отправлена: "+names+". Ответы будут переданы всем участникам для обсуждения, затем первому ответившему для итога. До 2 запросов на участника и ещё один на итог. API могут быть платными.")
    .setNegativeButton("Отмена",null).setPositiveButton("Запустить",(d,w)->{
     input.setText("");append("Ты: "+task+"\nVladAI: Команда работает…");
     new Thread(()->{String result;try{result=team.run(task,selected);}catch(Exception e){result="Ошибка: "+e.getMessage();}
