@@ -1,5 +1,8 @@
 name: Train VladAI model
 on:
+  push:
+    paths:
+      - '.github/workflows/train-model.yml'
   workflow_dispatch:
     inputs:
       steps:
@@ -26,11 +29,11 @@ jobs:
       - name: Collect corpus
         env:
           BATCHES: ${{ inputs.batches }}
-        run: python model/autolearn.py --batches "$BATCHES" --collect-only
+        run: python model/autolearn.py --batches "${BATCHES:-5}" --collect-only
       - name: Train small model
         env:
           STEPS: ${{ inputs.steps }}
-        run: python model/train.py --text model/corpus.txt --out model/checkpoint.pt --steps "$STEPS" --width 64 --heads 4 --layers 2 --length 64 --batch 8
+        run: python model/train.py --text model/corpus.txt --out model/checkpoint.pt --steps "${STEPS:-500}" --width 64 --heads 4 --layers 2 --length 64 --batch 8
       - name: Export Android weights
         run: python model/export.py model/checkpoint.pt model/vladlm.bin
       - uses: actions/upload-artifact@v4
