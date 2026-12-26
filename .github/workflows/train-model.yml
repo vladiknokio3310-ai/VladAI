@@ -41,13 +41,15 @@ jobs:
           cat model/foundation_ru.txt model/corpus.txt > model/training_corpus.txt
           python model/train.py --text model/training_corpus.txt --out model/checkpoint.pt --steps "${STEPS:-1500}" --width 128 --heads 4 --layers 4 --length 128 --batch 16
       - name: Export Android weights
-        run: python model/export.py model/checkpoint.pt model/vladlm.bin
+        run: python model/export.py model/checkpoint.pt.best.pt model/vladlm.bin
       - uses: actions/upload-artifact@v4
         with:
           name: vladlm-checkpoint
           path: |
             model/vladlm.bin
             model/checkpoint.pt
+            model/checkpoint.pt.best.pt
+            model/metrics.jsonl
             model/sources.jsonl
           retention-days: 7
 
