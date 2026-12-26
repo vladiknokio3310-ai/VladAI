@@ -11,18 +11,21 @@ public class MainActivity extends Activity {
  answers=new AnswerMemory(getSharedPreferences("answers",0));
  words=new WordMemory(getSharedPreferences("words",0));
  root=new LinearLayout(this); root.setOrientation(1); root.setPadding(24,32,24,24); setContentView(root);
- TextView title=new TextView(this); title.setText("VladAI • 0.5"); title.setTextSize(26); root.addView(title);
+ TextView title=new TextView(this); title.setText("VladAI • 0.6"); title.setTextSize(26); root.addView(title);
  scroll=new ScrollView(this); root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
  history=new TextView(this); history.setTextSize(18); scroll.addView(history);
  log=getSharedPreferences("chat",0).getString("log","VladAI: Привет! Для обучения напиши /учить и текст.\n"); history.setText(log);
- input=new EditText(this); input.setHint("/учить текст или /статус"); root.addView(input);
+ input=new EditText(this); input.setHint("Сообщение или /помощь"); root.addView(input);
  Button send=new Button(this); send.setText("Отправить"); root.addView(send);
  send.setOnClickListener(v->{String s=input.getText().toString().trim(); if(s.isEmpty())return; input.setText("");
  String reply;
- if(s.startsWith("/учить ")){int n=core.train(s.substring(7));words.train(s.substring(7));reply="Обучение завершено. Обновлений: "+n;}
+ if(s.equals("/помощь")) reply="/учить текст — обучение; /запомни вопрос => ответ; /забудь вопрос; /статус; /очистить — очистить чат.";
+ else if(s.equals("/очистить")){log="";reply="История чата очищена. Обучение сохранено.";}
+ else if(s.startsWith("/забудь ")) reply=answers.forget(s.substring(8))?"Ответ удалён.":"Такого ответа нет.";
+ else if(s.startsWith("/учить ")){int n=core.train(s.substring(7));words.train(s.substring(7));reply="Обучение завершено. Обновлений: "+n;}
  else if(s.startsWith("/запомни ")) reply=answers.teach(s.substring(9))?"Ответ сохранён.":"Формат: /запомни вопрос => ответ";
  else if(s.equals("/статус")) reply="Обновлений весов: "+core.trainingSteps()+"; словарных связей: "+words.size()+"; ответов: "+answers.size();
- else { reply=answers.find(s); if(reply==null)reply=words.generate(s); if(reply.isEmpty())reply=core.generate(s); }
+ else { reply=answers.match(s); if(reply==null)reply=words.generate(s); if(reply.isEmpty())reply=core.generate(s); }
  log+="\nТы: "+s+"\nVladAI: "+reply+"\n"; if(log.length()>30000)log=log.substring(log.length()-30000);
  history.setText(log); getSharedPreferences("chat",0).edit().putString("log",log).apply(); scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));});
  }
