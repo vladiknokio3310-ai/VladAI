@@ -3,7 +3,8 @@ on:
   push:
     paths:
       - 'model/v2/**'
-      - 'app/src/main/java/com/vladai/app/VladLM2.java'\n      - 'app/src/main/java/com/vladai/app/MainActivity.java'
+      - 'app/src/main/java/com/vladai/app/VladLM2.java'
+      - 'app/src/main/java/com/vladai/app/MainActivity.java'
       - '.github/workflows/train-v2.yml'
   workflow_dispatch:
     inputs:
