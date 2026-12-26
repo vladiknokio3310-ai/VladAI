@@ -61,7 +61,7 @@ public class MainActivity extends Activity {
   dialogue.add(s,a);append("Ты: "+s+"\\nVladAI: "+a);return;
  }
  String reply;
- if(s.equals("/помощь")) reply="/связь понятие => объяснение; /связи; /удалисвязь понятие; /урок вопрос => ответ — сохранить проверенный урок; /уроки; /забылурок вопрос; /учить текст — обучение; /запомни вопрос => ответ; /забудь вопрос; /статус; /очистить — очистить чат; /факт ключ => значение; /факты; /удалифакт ключ; /дайфакт ключ; /знание вопрос => ответ; /знания; /удализнание вопрос; /контекст; /сбросконтекста.";
+ if(s.equals("/помощь")) reply="/связь понятие => объяснение; /связи; /удалисвязь понятие; /урок вопрос => ответ — сохранить проверенный урок; /уроки; /забылурок вопрос; /учить текст — обучение; /запомни вопрос => ответ; /забудь вопрос; /статус; /очистить — очистить чат; /факт ключ => значение; /факты; /удалифакт ключ; /дайфакт ключ; /знание вопрос => ответ; /знания; /удализнание вопрос; /контекст; /сбросконтекста; /модель вопрос — тест сырой языковой модели.";
  else if(s.startsWith("/связь ")) reply=concepts.teach(s.substring(7))?"Связь сохранена.":"Формат: /связь понятие => объяснение";
  else if(s.equals("/связи")) reply=concepts.list();
  else if(s.startsWith("/удалисвязь ")) reply=concepts.remove(s.substring(12))?"Связь удалена.":"Связь не найдена.";
@@ -84,8 +84,9 @@ public class MainActivity extends Activity {
  else if(s.equals("/статус")) reply="Обновлений весов: "+core.trainingSteps()+"; словарных связей: "+words.size()+"; ответов: "+answers.size()+"; фактов: "+facts.size()+"; знаний: "+knowledge.size();
  else if(dialogue.isFollowUp(s)) reply=dialogue.expandPrevious();
  else { String query=s; reply=facts.get(s); if(reply==null)reply=answers.match(query); if(reply==null)reply=learned.find(query); if(reply==null)reply=concepts.find(query); if(reply==null)reply=knowledge.search(query);
-  if(reply==null && languageModel!=null){
-   final String question=s;
+  if(isSmallTalk(s)) reply=new Reasoning(learned,knowledge,facts,answers).respond(s);
+  if(reply==null && languageModel!=null && s.startsWith("/модель ")){
+   final String question=s.substring(8).trim();
    append("Ты: "+question+"\nVladAI: Думаю локально…");
    send.setEnabled(false);
    new Thread(()->{
@@ -214,20 +215,20 @@ public class MainActivity extends Activity {
  }
  void autoStart(){
   android.content.SharedPreferences p=getSharedPreferences("auto",0);
-  if(!p.getBoolean("enabled",true))return;
+  if(!p.getBoolean("enabled",false))return;
   long now=System.currentTimeMillis();if(now-p.getLong("last",0)<21600000L)return;
   int index=p.getInt("index",0)%CURRICULUM.length;
   String q=CURRICULUM[index];
   p.edit().putLong("last",now).apply();
-  append("VladAI: Автоматически изучаю: "+q);
+  android.util.Log.i("VladAI","Collecting learning material: "+q);
   new Thread(()->{
    String result;try{result=Research.run(q);if(!result.contains("Источники и аннотации:")){String fallback=Research.run("computer science "+q);if(fallback.contains("Источники и аннотации:"))result=fallback;}}catch(Exception e){result="Ошибка поиска: "+e.getMessage();}
    final String a=result;runOnUiThread(()->{
     if(a.contains("Источники и аннотации:")){
      if(!knowledge.contains(q))knowledge.put(q+" => "+a);
      p.edit().putInt("index",(index+1)%CURRICULUM.length).apply();
-     append("VladAI: Подборка сохранена. Следующая тема — при следующем запуске через 6 часов.");
-    }else{p.edit().remove("last").apply();append("VladAI: "+a);}
+     android.util.Log.i("VladAI","Learning material saved for: "+q);
+    }else{p.edit().remove("last").apply();android.util.Log.w("VladAI","Learning collection failed: "+a);}
    });
   }).start();
  }
