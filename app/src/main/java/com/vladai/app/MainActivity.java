@@ -47,8 +47,17 @@ public class MainActivity extends Activity {
  menuHeader.setOnClickListener(v->showMenu(research,teamButton,learn,send));
  autoStart();
  send.setOnClickListener(v->{String s=input.getText().toString().trim(); if(s.isEmpty())return; input.setText("");
- if(s.toLowerCase(java.util.Locale.ROOT).matches("(сделаешь|напишешь|можешь написать) (скрипт|код)[?!. ]*")){
-  append("Ты: "+s+"\nVladAI: Да! Что должен делать скрипт?");return;
+ android.content.SharedPreferences taskState=getSharedPreferences("task_state",0);
+ String lower=s.toLowerCase(java.util.Locale.ROOT);
+ if(!s.startsWith("/") && taskState.getBoolean("awaiting",false)){
+  taskState.edit().putBoolean("awaiting",false).putString("spec",s).apply();
+  String a="Записал задачу: "+s+"\\nПока я не умею самостоятельно писать полноценные программы. Могу сохранить описание для дальнейшей работы.";
+  dialogue.add(s,a);append("Ты: "+s+"\\nVladAI: "+a);return;
+ }
+ if(!s.startsWith("/") && lower.matches("(сделаешь|напишешь|можешь написать|помоги написать|напиши|сделай) (скрипт|код|программу)[?!. ]*")){
+  taskState.edit().putBoolean("awaiting",true).apply();
+  String a="Да, давай разберёмся. Что должен делать скрипт?";
+  dialogue.add(s,a);append("Ты: "+s+"\\nVladAI: "+a);return;
  }
  String reply;
  if(s.equals("/помощь")) reply="/связь понятие => объяснение; /связи; /удалисвязь понятие; /урок вопрос => ответ — сохранить проверенный урок; /уроки; /забылурок вопрос; /учить текст — обучение; /запомни вопрос => ответ; /забудь вопрос; /статус; /очистить — очистить чат; /факт ключ => значение; /факты; /удалифакт ключ; /дайфакт ключ; /знание вопрос => ответ; /знания; /удализнание вопрос; /контекст; /сбросконтекста.";
