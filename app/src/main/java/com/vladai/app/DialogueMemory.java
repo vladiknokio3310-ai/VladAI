@@ -16,7 +16,7 @@ public final class DialogueMemory {
   JSONArray a=new JSONArray();for(String t:turns)a.put(t);
   prefs.edit().putString("turns",a.toString()).apply();
  }
- public String previousQuestion(){return turns.size()>=2?turns.get(turns.size()-2):"";}
+ public String previousQuestion(){for(int i=turns.size()-2;i>=0;i-=2)if(!isFollowUp(turns.get(i)))return turns.get(i);return "";}
  public String previousAnswer(){return turns.size()>=2?turns.get(turns.size()-1):"";}
  public boolean isFollowUp(String s){
   String t=s.toLowerCase(Locale.ROOT).trim().replaceAll("[?!.,]+$","");
