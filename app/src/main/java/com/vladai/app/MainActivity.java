@@ -135,19 +135,47 @@ public class MainActivity extends Activity {
     if(intent!=null)startActivity(intent);else Toast.makeText(this,"Приложение не найдено",Toast.LENGTH_SHORT).show();
    }).show();
  }
+ // Curated search curriculum; retrieves sources, does not train a language model.
+ static final String[] CURRICULUM={
+  "computer programming fundamentals algorithms data structures",
+  "software engineering testing debugging software",
+  "Java programming language object oriented programming",
+  "Python programming language fundamentals",
+  "Android application development Java",
+  "mathematics linear algebra probability statistics",
+  "machine learning fundamentals neural networks",
+  "natural language processing information retrieval",
+  "scientific method research evaluation",
+  "human computer interaction user interface design",
+  "computer graphics rendering fundamentals",
+  "database systems relational databases"
+ };
  void autoMenu(){
   android.content.SharedPreferences p=getSharedPreferences("auto",0);
-  EditText topic=new EditText(this);topic.setHint("Тема для изучения");topic.setText(p.getString("topic",""));
-  new android.app.AlertDialog.Builder(this).setTitle("Автообучение").setMessage("При открытии приложения раз в сутки искать публикации по теме и сохранять подборку в базе знаний. Интернет необходим.").setView(topic)
-   .setPositiveButton("Включить",(d,w)->{String q=topic.getText().toString().trim();if(!q.isEmpty()){p.edit().putString("topic",q).putBoolean("enabled",true).apply();autoStart();}})
-   .setNegativeButton("Выключить",(d,w)->p.edit().putBoolean("enabled",false).apply()).setNeutralButton("Отмена",null).show();
+  new android.app.AlertDialog.Builder(this).setTitle("Автообучение")
+   .setMessage("Автоматически выбирать темы из программы и искать научные публикации при открытии приложения, не чаще раза в сутки. Сохраняются аннотации, а не новые веса нейросети. Нужен интернет.")
+   .setPositiveButton("Включить",(d,w)->{p.edit().putBoolean("enabled",true).putBoolean("automatic",true).apply();autoStart();})
+   .setNegativeButton("Выключить",(d,w)->p.edit().putBoolean("enabled",false).apply())
+   .setNeutralButton("Отмена",null).show();
  }
  void autoStart(){
-  android.content.SharedPreferences p=getSharedPreferences("auto",0);String q=p.getString("topic","");
-  long now=System.currentTimeMillis();if(!p.getBoolean("enabled",false)||q.isEmpty()||now-p.getLong("last",0)<86400000L)return;
-  p.edit().putLong("last",now).apply();append("VladAI: Изучаю тему «"+q+"» по научным источникам…");
-  new Thread(()->{String result;try{result=Research.run(q);}catch(Exception e){result="Ошибка поиска: "+e.getMessage();}
-   final String a=result;runOnUiThread(()->{if(a.contains("Источники и аннотации:")){if(knowledge.contains(q)){append("VladAI: Уже есть знания по теме; автообучение не перезаписало их.");}else{knowledge.put(q+" => "+a);append("VladAI: Подборка сохранена в базе знаний. Тема: "+q);}}else{p.edit().remove("last").apply();append("VladAI: "+a);}});}).start();
+  android.content.SharedPreferences p=getSharedPreferences("auto",0);
+  if(!p.getBoolean("enabled",false))return;
+  long now=System.currentTimeMillis();if(now-p.getLong("last",0)<86400000L)return;
+  int index=p.getInt("index",0)%CURRICULUM.length;
+  String q=CURRICULUM[index];
+  p.edit().putLong("last",now).apply();
+  append("VladAI: Автоматически изучаю: "+q);
+  new Thread(()->{
+   String result;try{result=Research.run(q);}catch(Exception e){result="Ошибка поиска: "+e.getMessage();}
+   final String a=result;runOnUiThread(()->{
+    if(a.contains("Источники и аннотации:")){
+     if(!knowledge.contains(q))knowledge.put(q+" => "+a);
+     p.edit().putInt("index",(index+1)%CURRICULUM.length).apply();
+     append("VladAI: Подборка сохранена. Следующая тема — при следующем запуске после суток.");
+    }else{p.edit().remove("last").apply();append("VladAI: "+a);}
+   });
+  }).start();
  }
 
  void teamMenu(){
