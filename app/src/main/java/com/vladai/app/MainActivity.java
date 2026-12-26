@@ -17,7 +17,7 @@ public class MainActivity extends Activity {
  answers=new AnswerMemory(getSharedPreferences("answers",0));
  words=new WordMemory(getSharedPreferences("words",0));
  root=new LinearLayout(this); root.setOrientation(1); root.setPadding(24,32,24,24); setContentView(root);
- TextView title=new TextView(this); title.setText("VladAI • 1.1"); title.setTextSize(26); root.addView(title);
+ TextView title=new TextView(this); title.setText("VladAI • 1.2"); title.setTextSize(26); root.addView(title);
  scroll=new ScrollView(this); root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
  history=new TextView(this); history.setTextSize(18); scroll.addView(history);
  log=getSharedPreferences("chat",0).getString("log","VladAI: Привет! Для обучения напиши /учить и текст.\n"); history.setText(log);
@@ -63,6 +63,11 @@ public class MainActivity extends Activity {
   EditText url=new EditText(this);url.setHint("HTTPS URL API");url.setText(team.endpoint(i));fields.addView(url);
   EditText model=new EditText(this);model.setHint("ID модели");model.setText(team.model(i));fields.addView(model);
   EditText key=new EditText(this);key.setHint("API-ключ");key.setInputType(129);key.setText(team.key(i));fields.addView(key);
+  Button portal=new Button(this);portal.setText("Открыть кабинет API");fields.addView(portal);
+  portal.setOnClickListener(v->{String[] links={"https://platform.openai.com/api-keys","https://platform.claude.com/keys/api-keys","https://platform.deepseek.com/api_keys","https://console.x.ai","https://aistudio.google.com/apikey","",""};
+   if(links[i].isEmpty()){android.widget.Toast.makeText(this,"Укажи URL совместимого API вручную",0).show();return;}
+   try{startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse(links[i])));}catch(Exception e){android.widget.Toast.makeText(this,"Не удалось открыть браузер",0).show();}
+  });
   new android.app.AlertDialog.Builder(this).setTitle(TeamAI.NAMES[i]).setMessage("Ключ хранится в данных приложения. Пустой ключ отключает участника. Для «Астра» и «Другой» нужен OpenAI-совместимый API.").setView(fields)
    .setNegativeButton("Отмена",null).setPositiveButton("Сохранить",(d,w)->{
     team.save(i,url.getText().toString(),model.getText().toString(),key.getText().toString());configureTeam();
