@@ -11,6 +11,7 @@ public final class VladLM2 {
     private final Map<String,float[]> w=new HashMap<>();
     private final byte[][] tokens;
     private final int[][] merges;
+    private final HashMap<Long,Integer> mergeRanks=new HashMap<>();
     private final int width,heads,layers,length,vocab;
 
     private static int readInt(DataInputStream in)throws IOException{return Integer.reverseBytes(in.readInt());}
@@ -30,7 +31,7 @@ public final class VladLM2 {
             for(int i=0;i<m;i++){
                 int a=readInt(in),b=readInt(in),id=256+i;
                 if(a<0||b<0||a>=id||b>=id)throw new IOException("invalid BPE merge");
-                merges[i][0]=a;merges[i][1]=b;
+                merges[i][0]=a;merges[i][1]=b;mergeRanks.put((((long)a)<<32)|(b&0xffffffffL),256+i);
                 byte[] x=tokens[a],y=tokens[b],z=Arrays.copyOf(x,x.length+y.length);
                 System.arraycopy(y,0,z,x.length,y.length);tokens[id]=z;
             }
@@ -92,15 +93,10 @@ public final class VladLM2 {
         while(ids.size()>1){
             int best=-1,rank=Integer.MAX_VALUE;
             for(int i=0;i<ids.size()-1;i++){int a=ids.get(i),b=ids.get(i+1);if(a>=256||b>=256)continue;
-                int id=mergeId(a,b);if(id>=0&&id-256<rank){rank=id-256;best=i;}}
+                Integer id=mergeRanks.get((((long)a)<<32)|(b&0xffffffffL));if(id!=null&&id-256<rank){rank=id-256;best=i;}}
             if(best<0)break;ids.set(best,256+rank);ids.remove(best+1);
         }
         return ids;
-    }
-    private int mergeId(int a,int b){
-        // BPE merges are ranked by creation order; use a compact rank lookup.
-        for(int i=0;i<merges.length;i++)if(merges[i][0]==a&&merges[i][1]==b)return 256+i;
-        return -1;
     }
     private String decode(List<Integer> ids){
         ByteArrayOutputStream out=new ByteArrayOutputStream();
@@ -118,7 +114,7 @@ public final class VladLM2 {
             for(int i=0;i<vocab;i++)if(logits[i]>=cutoff&&Float.isFinite(logits[i])){probs[i]=Math.exp((logits[i]-max)/Math.max(.05f,temperature));sum+=probs[i];}
             if(!(sum>0))break;double pick=random.nextDouble()*sum;int next=vocab-1;
             for(int i=0;i<vocab;i++){pick-=probs[i];if(pick<=0){next=i;break;}}
-            ids.add(next);text=decode(ids).substring(decode(ids).indexOf(prompt)+prompt.length());
+            ids.add(next);String decoded=decode(ids);text=decoded.startsWith(prompt)?decoded.substring(prompt.length()):decoded;
             if(text.contains("<|end|>")){text=text.substring(0,text.indexOf("<|end|>"));break;}
         }
         return text.trim();
