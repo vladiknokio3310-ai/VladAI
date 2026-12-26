@@ -21,17 +21,17 @@ public class MainActivity extends Activity {
  answers=new AnswerMemory(getSharedPreferences("answers",0));
  words=new WordMemory(getSharedPreferences("words",0));
 
- root=new LinearLayout(this);root.setOrientation(1);root.setBackgroundColor(0xff171717);root.setPadding(dp(8),dp(8),dp(8),dp(8));setContentView(root);
- TextView title=new TextView(this);title.setText("VladAI");title.setTextSize(23);title.setTextColor(0xffffffff);title.setPadding(dp(12),dp(8),0,dp(8));root.addView(title);
- LinearLayout tools=new LinearLayout(this);root.addView(tools);
- research=chip("Научный поиск");tools.addView(research,new LinearLayout.LayoutParams(0,-2,1));
- Button teamButton=chip("Совместная работа");tools.addView(teamButton,new LinearLayout.LayoutParams(0,-2,1));
- Button learn=chip("Автообучение");tools.addView(learn,new LinearLayout.LayoutParams(0,-2,1));
+ root=new LinearLayout(this);root.setOrientation(1);root.setBackgroundColor(0xffffffff);root.setPadding(dp(8),dp(8),dp(8),dp(8));setContentView(root);
+ TextView title=new TextView(this);title.setText("VladAI");title.setTextSize(23);title.setTextColor(0xff171717);title.setPadding(dp(12),dp(8),0,dp(8));root.addView(title);
+ Button menu=chip("☰  Меню");root.addView(menu);
+ research=chip("Научный поиск");
+ Button teamButton=chip("Совместная работа");
+ Button learn=chip("Автообучение");
  scroll=new ScrollView(this);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
- history=new TextView(this);history.setTextSize(16);history.setTextColor(0xffeeeeee);history.setPadding(dp(12),dp(12),dp(12),dp(12));history.setLineSpacing(dp(3),1);history.setTextIsSelectable(true);scroll.addView(history);
+ history=new TextView(this);history.setTextSize(16);history.setTextColor(0xff202123);history.setPadding(dp(12),dp(12),dp(12),dp(12));history.setLineSpacing(dp(3),1);history.setTextIsSelectable(true);scroll.addView(history);
  log=getSharedPreferences("chat",0).getString("log","VladAI: Привет! Чем помочь?\n");history.setText(log);
  LinearLayout composer=new LinearLayout(this);composer.setGravity(Gravity.CENTER_VERTICAL);root.addView(composer);
- input=new EditText(this);input.setHint("Сообщение VladAI…");input.setHintTextColor(0xff999999);input.setTextColor(0xffffffff);input.setMaxLines(5);input.setBackground(round(0xff303030));input.setPadding(dp(14),dp(10),dp(14),dp(10));composer.addView(input,new LinearLayout.LayoutParams(0,-2,1));
+ input=new EditText(this);input.setHint("Сообщение VladAI…");input.setHintTextColor(0xff777777);input.setTextColor(0xff171717);input.setMaxLines(5);input.setBackground(round(0xfff0f0f0));input.setPadding(dp(14),dp(10),dp(14),dp(10));composer.addView(input,new LinearLayout.LayoutParams(0,-2,1));
  Button send=chip("➤");composer.addView(send);
  research.setOnClickListener(v->{String q=input.getText().toString().trim();if(q.isEmpty()){input.setError("Введи тему исследования");return;}input.setText("");research.setEnabled(false);append("Ты: "+q+"\nVladAI: Ищу публикации…");new Thread(()->{String result;try{result=Research.run(q);}catch(Exception e){result="Ошибка поиска: "+e.getMessage();}final String answer=result;runOnUiThread(()->{append("VladAI: "+answer);research.setEnabled(true);
  if(answer.contains("Источники и аннотации:")){
@@ -44,7 +44,7 @@ public class MainActivity extends Activity {
  });}).start();});
  team=new TeamAI(getSharedPreferences("team",0));teamButton.setOnClickListener(v->teamMenu());
  learn.setOnClickListener(v->autoMenu());
- Button menu=chip("Команды");root.addView(menu,1);menu.setOnClickListener(v->{input.setText("/помощь");send.performClick();});
+ menu.setOnClickListener(v->showMenu(research,teamButton,learn,send));
  autoStart();
  send.setOnClickListener(v->{String s=input.getText().toString().trim(); if(s.isEmpty())return; input.setText("");
  String reply;
@@ -77,7 +77,43 @@ public class MainActivity extends Activity {
 
  int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
  android.graphics.drawable.GradientDrawable round(int color){android.graphics.drawable.GradientDrawable d=new android.graphics.drawable.GradientDrawable();d.setColor(color);d.setCornerRadius(dp(20));return d;}
- Button chip(String label){Button b=new Button(this);b.setText(label);b.setAllCaps(false);b.setTextColor(0xffffffff);b.setTextSize(12);b.setMinWidth(0);b.setMinimumWidth(0);b.setPadding(dp(4),dp(4),dp(4),dp(4));b.setBackgroundTintList(null);b.setBackground(round(0xff343434));return b;}
+ Button chip(String label){Button b=new Button(this);b.setText(label);b.setAllCaps(false);b.setTextColor(0xff202123);b.setTextSize(12);b.setMinWidth(0);b.setMinimumWidth(0);b.setPadding(dp(4),dp(4),dp(4),dp(4));b.setBackgroundTintList(null);b.setBackground(round(0xffeeeeee));return b;}
+ void showMenu(Button research,Button teamButton,Button learn,Button send){
+  new android.app.AlertDialog.Builder(this).setTitle("Меню VladAI")
+   .setItems(new String[]{"Научный поиск","Совместная работа","Приложения","Автообучение","Команды"},(d,w)->{
+    if(w==0)research.performClick();else if(w==1)teamButton.performClick();else if(w==2)appsMenu();else if(w==3)learn.performClick();else{input.setText("/помощь");send.performClick();}
+   }).show();
+ }
+ void appsMenu(){
+  android.content.SharedPreferences p=getSharedPreferences("apps",0);
+  String[] defaults={"GitHub","CapCut"};
+  String[] names=new String[2+p.getInt("count",0)];
+  for(int i=0;i<names.length;i++)names[i]=i<2?defaults[i]:p.getString("name"+i,"Приложение");
+  new android.app.AlertDialog.Builder(this).setTitle("Приложения")
+   .setItems(names,(d,i)->openApp(i,names[i]))
+   .setPositiveButton("Добавить",(d,w)->addApp()).setNegativeButton("Закрыть",null).show();
+ }
+ void addApp(){
+  LinearLayout fields=new LinearLayout(this);fields.setOrientation(1);
+  EditText name=new EditText(this);name.setHint("Название приложения");fields.addView(name);
+  EditText pkg=new EditText(this);pkg.setHint("Имя пакета Android");fields.addView(pkg);
+  new android.app.AlertDialog.Builder(this).setTitle("Добавить приложение").setView(fields)
+   .setNegativeButton("Отмена",null).setPositiveButton("Сохранить",(d,w)->{
+    String n=name.getText().toString().trim(), k=pkg.getText().toString().trim();
+    if(n.isEmpty()||k.isEmpty())return;
+    android.content.SharedPreferences p=getSharedPreferences("apps",0);int i=2+p.getInt("count",0);
+    p.edit().putString("name"+i,n).putString("pkg"+i,k).putInt("count",i-1).apply();appsMenu();
+   }).show();
+ }
+ void openApp(int i,String name){
+  String pkg=i==0?"com.github.android":i==1?"com.lemon.lvoverseas":getSharedPreferences("apps",0).getString("pkg"+i,"");
+  new android.app.AlertDialog.Builder(this).setTitle(name)
+   .setMessage("Можно открыть установленное приложение. Автоматическое управление пока не подключено.")
+   .setNegativeButton("Отмена",null).setPositiveButton("Открыть",(d,w)->{
+    android.content.Intent intent=getPackageManager().getLaunchIntentForPackage(pkg);
+    if(intent!=null)startActivity(intent);else Toast.makeText(this,"Приложение не найдено",Toast.LENGTH_SHORT).show();
+   }).show();
+ }
  void autoMenu(){
   android.content.SharedPreferences p=getSharedPreferences("auto",0);
   EditText topic=new EditText(this);topic.setHint("Тема для изучения");topic.setText(p.getString("topic",""));
