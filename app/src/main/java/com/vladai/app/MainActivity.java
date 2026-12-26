@@ -9,7 +9,7 @@ public class MainActivity extends Activity {
  ConceptMemory concepts;
 
  Button research; LinearLayout root; TextView history; EditText input; ScrollView scroll;
- volatile VladLM languageModel; String log=""; NeuralCore core; WordMemory words; AnswerMemory answers; FactMemory facts; KnowledgeBase knowledge; DialogueMemory dialogue;
+ volatile VladLM languageModel; volatile VladLM2 languageModelV2; String log=""; NeuralCore core; WordMemory words; AnswerMemory answers; FactMemory facts; KnowledgeBase knowledge; DialogueMemory dialogue;
  private void append(String s){log+="\n"+s+"\n";if(log.length()>30000)log=log.substring(log.length()-30000);history.setText(log);getSharedPreferences("chat",0).edit().putString("log",log).apply();scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));}
  public void onCreate(Bundle b){super.onCreate(b);
  core=new NeuralCore(getSharedPreferences("core",0));
@@ -61,7 +61,7 @@ public class MainActivity extends Activity {
   dialogue.add(s,a);append("Ты: "+s+"\\nVladAI: "+a);return;
  }
  String reply;
- if(s.equals("/помощь")) reply="/связь понятие => объяснение; /связи; /удалисвязь понятие; /урок вопрос => ответ — сохранить проверенный урок; /уроки; /забылурок вопрос; /учить текст — обучение; /запомни вопрос => ответ; /забудь вопрос; /статус; /очистить — очистить чат; /факт ключ => значение; /факты; /удалифакт ключ; /дайфакт ключ; /знание вопрос => ответ; /знания; /удализнание вопрос; /контекст; /сбросконтекста; /модель вопрос — тест сырой языковой модели.";
+ if(s.equals("/помощь")) reply="/связь понятие => объяснение; /связи; /удалисвязь понятие; /урок вопрос => ответ — сохранить проверенный урок; /уроки; /забылурок вопрос; /учить текст — обучение; /запомни вопрос => ответ; /забудь вопрос; /статус; /очистить — очистить чат; /факт ключ => значение; /факты; /удалифакт ключ; /дайфакт ключ; /знание вопрос => ответ; /знания; /удализнание вопрос; /контекст; /сбросконтекста; /модель вопрос — тест старой модели; /модель2 вопрос — тест BPE-модели v2.";
  else if(s.startsWith("/связь ")) reply=concepts.teach(s.substring(7))?"Связь сохранена.":"Формат: /связь понятие => объяснение";
  else if(s.equals("/связи")) reply=concepts.list();
  else if(s.startsWith("/удалисвязь ")) reply=concepts.remove(s.substring(12))?"Связь удалена.":"Связь не найдена.";
@@ -85,6 +85,18 @@ public class MainActivity extends Activity {
  else if(dialogue.isFollowUp(s)) reply=dialogue.expandPrevious();
  else { String query=s; reply=facts.get(s); if(reply==null)reply=answers.match(query); if(reply==null)reply=learned.find(query); if(reply==null)reply=concepts.find(query); if(reply==null)reply=knowledge.search(query);
   if(isSmallTalk(s)) reply=new Reasoning(learned,knowledge,facts,answers).respond(s);
+  if(reply==null && languageModelV2!=null && s.startsWith("/модель2 ")){
+   final String question=s.substring(9).trim();
+   append("Ты: "+question+"\\nVladAI: Генерирую BPE-моделью v2 на устройстве…");
+   send.setEnabled(false);
+   new Thread(()->{
+    String generated;
+    try{generated=languageModelV2.generate("<|user|>\\n"+question+"\\n<|assistant|>\\n",120,0.75f,40);}
+    catch(Exception e){generated="Ошибка BPE-модели v2: "+e.getMessage();}
+    final String answer=generated.isEmpty()?"Модель v2 пока не сформировала ответ.":generated;
+    runOnUiThread(()->{dialogue.add(question,answer);append("VladAI v2: "+answer);send.setEnabled(true);});
+   }).start();return;
+  }
   if(reply==null && languageModel!=null && s.startsWith("/модель ")){
    final String question=s.substring(8).trim();
    append("Ты: "+question+"\nVladAI: Думаю локально…");
@@ -114,11 +126,18 @@ public class MainActivity extends Activity {
  void loadLanguageModel(){
   new Thread(()->{
    try{
+    VladLM2 v2=new VladLM2(getApplicationContext());
+    languageModelV2=v2;
+    runOnUiThread(()->append("VladAI: Локальная BPE-модель v2 загружена ("+v2.vocabSize()+" токенов)."));
+   }catch(Exception ignored){
+    // The regular release may not yet include a v2 training artifact.
+   }
+   try{
     VladLM loaded=new VladLM(getApplicationContext());
     languageModel=loaded;
-    runOnUiThread(()->append("VladAI: Собственная локальная модель загружена."));
+    if(languageModelV2==null)runOnUiThread(()->append("VladAI: Загружена экспериментальная модель v1."));
    }catch(Exception ignored){
-    // Standard APK may omit trained weights; memory/search fallback remains available.
+    // Model assets are optional in development builds.
    }
   }).start();
  }
@@ -128,7 +147,7 @@ public class MainActivity extends Activity {
   input.setText("");append("Ты: "+q+"\nVladAI: Генерирую локально…");
   new Thread(()->{
    String result;
-   try{VladLM model=languageModel!=null?languageModel:new VladLM(getApplicationContext());result=model.generate(q,100,0.72f,40);}
+   try{if(languageModelV2!=null)result=languageModelV2.generate("<|user|>\\n"+q+"\\n<|assistant|>\\n",120,0.75f,40);else{VladLM model=languageModel!=null?languageModel:new VladLM(getApplicationContext());result=model.generate(q,100,0.72f,40);}}
    catch(Exception e){result="Модель недоступна: "+e.getMessage()+". Нужна сборка с весами.";}
    final String a=result;runOnUiThread(()->append("VladAI (экспериментальная модель): "+a));
   }).start();
