@@ -42,8 +42,9 @@ public final class WordMemory {
   for(Map.Entry<String,Integer> e:m.entrySet()){x-=e.getValue();if(x<0)return e.getKey();}return "$";
  }
  public String generate(String prompt){
-  String[] a=words(prompt);String key="^";
+  String[] a=words(prompt);String key=null;
   for(int i=a.length-1;i>=0;i--)if(links.containsKey(a[i])){key=a[i];break;}
+  if(key==null)return "";
   StringBuilder out=new StringBuilder();
   for(int i=0;i<24;i++){
    String next=sample(key);if(next.equals("$"))break;
