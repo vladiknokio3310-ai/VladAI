@@ -2,40 +2,53 @@ name: Train VladAI model
 on:
   push:
     paths:
+      - 'model/**'
       - '.github/workflows/train-model.yml'
   workflow_dispatch:
     inputs:
       steps:
         description: Training steps (CPU)
         required: true
-        default: '500'
+        default: '3000'
       batches:
         description: Wikipedia batches of 10 articles
         required: true
-        default: '5'
+        default: '20'
 permissions:
   contents: read
 jobs:
   train:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - name: Install PyTorch
-        run: pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Install training dependencies
+        run: python -m pip install --upgrade pip numpy torch --index-url https://download.pytorch.org/whl/cpu
       - name: Collect corpus
         env:
           BATCHES: ${{ inputs.batches }}
-        run: python model/autolearn.py --batches "${BATCHES:-5}" --collect-only
-      - name: Train small model
+        run: python model/autolearn.py --batches "${BATCHES:-20}" --collect-only
+      - name: Train original VladLM
         env:
           STEPS: ${{ inputs.steps }}
-        run: python model/train.py --text model/corpus.txt --out model/checkpoint.pt --steps "${STEPS:-500}" --width 64 --heads 4 --layers 2 --length 64 --batch 8
+        run: python model/train.py --text model/corpus.txt --out model/checkpoint.pt --steps "${STEPS:-3000}" --width 128 --heads 4 --layers 4 --length 128 --batch 16
       - name: Export Android weights
         run: python model/export.py model/checkpoint.pt model/vladlm.bin
+      - name: Verify exported model
+        run: |
+          test -s model/vladlm.bin
+          python - <<'PY'
+          import struct
+          p='model/vladlm.bin'
+          with open(p,'rb') as f:
+              assert f.read(4)==b'VLM1'
+              dims=struct.unpack('<5i',f.read(20))
+              assert all(x>0 for x in dims), dims
+              print('VladLM export verified; config:',dims)
+          PY
       - uses: actions/upload-artifact@v4
         with:
           name: vladlm-checkpoint
@@ -43,8 +56,7 @@ jobs:
             model/vladlm.bin
             model/checkpoint.pt
             model/sources.jsonl
-          retention-days: 7
-
+          retention-days: 14
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -57,13 +69,13 @@ jobs:
           SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           yes | "$SDKMANAGER" --licenses > /dev/null || true
           "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0"
-      - name: Bundle model and build APK
+      - name: Bundle trained model and build APK
         run: |
           mkdir -p app/src/main/assets
           cp model/vladlm.bin app/src/main/assets/vladlm.bin
           gradle :app:assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: VladAI-local-model-APK
+          name: VladAI-trained-APK
           path: app/build/outputs/apk/debug/*.apk
-          retention-days: 7
+          retention-days: 14
