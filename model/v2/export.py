@@ -1,0 +1,33 @@
+"""Export VladAI v2 checkpoint and BPE merges to little-endian VLM2."""
+import argparse,struct
+from pathlib import Path
+import torch
+from tokenizer import ByteBPE
+
+def i32(f,n):f.write(struct.pack("<i",int(n)))
+def string(f,s):
+    b=s.encode("utf-8");i32(f,len(b));f.write(b)
+def main():
+    p=argparse.ArgumentParser()
+    p.add_argument("--checkpoint",default="model/v2/checkpoint.pt")
+    p.add_argument("--tokenizer",default="model/v2/tokenizer.json")
+    p.add_argument("--out",default="app/src/main/assets/vladlm2.bin")
+    a=p.parse_args()
+    ck=torch.load(a.checkpoint,map_location="cpu",weights_only=True)
+    tok=ByteBPE.load(a.tokenizer);cfg=ck["config"]
+    if tok.vocab_size!=cfg["vocab"]:raise ValueError("tokenizer/model vocabulary mismatch")
+    state=ck["state"]
+    out=Path(a.out);out.parent.mkdir(parents=True,exist_ok=True)
+    with out.open("wb") as f:
+        f.write(b"VLM2")
+        for key in ("vocab","width","heads","layers","length"):i32(f,cfg[key])
+        i32(f,len(tok.merges))
+        for x,y in tok.merges:i32(f,x);i32(f,y)
+        tensors=[(k,v.detach().cpu().contiguous().float()) for k,v in sorted(state.items())]
+        i32(f,len(tensors))
+        for name,t in tensors:
+            string(f,name);i32(f,t.ndim)
+            for d in t.shape:i32(f,d)
+            f.write(t.numpy().astype("<f4",copy=False).tobytes(order="C"))
+    print(f"Exported {out} ({out.stat().st_size} bytes), vocab={tok.vocab_size}, tensors={len(tensors)}")
+if __name__=="__main__":main()
