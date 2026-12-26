@@ -1,0 +1,39 @@
+name: VladAI v2 BPE training smoke test
+on:
+  push:
+    paths:
+      - 'model/v2/**'
+      - '.github/workflows/v2-model.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  train-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install CPU PyTorch
+        run: |
+          pip install numpy
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Prepare instruction conversations
+        run: python model/v2/prepare_data.py
+      - name: Train a tiny CI model from scratch
+        run: |
+          python model/v2/train.py --steps 20 --width 64 --heads 4 --layers 2 --length 64 --batch 4 --vocab-size 384 --dropout 0
+      - name: Verify tokenizer and checkpoint
+        run: python model/v2/smoke_test.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VladAI-v2-BPE-checkpoint
+          path: |
+            model/v2/checkpoint.pt
+            model/v2/tokenizer.json
+            model/v2/checkpoint.metrics.jsonl
+            model/v2/data/train.txt
+            model/v2/data/valid.txt
+          retention-days: 7
