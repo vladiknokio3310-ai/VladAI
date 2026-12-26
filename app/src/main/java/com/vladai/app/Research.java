@@ -80,6 +80,7 @@ public final class Research {
    Set<String> t=tokens(p.title);int hits=0;for(String w:q)if(t.contains(w))hits++;
    p.score=q.isEmpty()?0:(double)hits/q.size();
    if(!p.abstractText.isEmpty())p.score+=0.1;
+   if(p.year>0){int age=java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)-p.year;if(age>=0&&age<=5)p.score+=0.03;}
   }
   Collections.sort(papers,(a,b)->Double.compare(b.score,a.score));
   StringBuilder b=new StringBuilder("Научный поиск: ").append(query).append("\nНайдено уникальных публикаций: ").append(papers.size()).append("\n");
