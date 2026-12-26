@@ -36,3 +36,10 @@ Workflow `.github/workflows/train-model.yml` собирает тематичес
 ## Ограничения
 
 Текущий символьный токенизатор и небольшая модель — лишь базовый прототип. Несколько тысяч шагов на ограниченном корпусе не создают знания уровня ChatGPT. Нужны гораздо более крупные лицензированные датасеты диалогов, программирования и рассуждений, надёжная токенизация, длительное обучение на ускорителях и систематические тесты качества. Ответы модели могут быть неверными; проверяйте важные сведения по источникам.
+
+
+## Chat routing and safety
+
+- Ordinary greetings and social messages are handled before the experimental character-level model.
+- The raw model is available only through `/модель <prompt>` while its quality is being evaluated. It is not presented as a reliable conversational assistant yet.
+- Automatic research collection is opt-in and disabled on first launch. Collected papers are reference material; collecting them does not update neural-network weights.
