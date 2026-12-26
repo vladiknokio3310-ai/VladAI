@@ -9,7 +9,7 @@ public class MainActivity extends Activity {
  ConceptMemory concepts;
 
  Button research; LinearLayout root; TextView history; EditText input; ScrollView scroll;
- String log=""; NeuralCore core; WordMemory words; AnswerMemory answers; FactMemory facts; KnowledgeBase knowledge; DialogueMemory dialogue;
+ volatile VladLM languageModel; String log=""; NeuralCore core; WordMemory words; AnswerMemory answers; FactMemory facts; KnowledgeBase knowledge; DialogueMemory dialogue;
  private void append(String s){log+="\n"+s+"\n";if(log.length()>30000)log=log.substring(log.length()-30000);history.setText(log);getSharedPreferences("chat",0).edit().putString("log",log).apply();scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));}
  public void onCreate(Bundle b){super.onCreate(b);
  core=new NeuralCore(getSharedPreferences("core",0));
@@ -46,6 +46,7 @@ public class MainActivity extends Activity {
  learn.setOnClickListener(v->autoMenu());
  menuHeader.setOnClickListener(v->showMenu(research,teamButton,learn,send));
  autoStart();
+ loadLanguageModel();
  send.setOnClickListener(v->{String s=input.getText().toString().trim(); if(s.isEmpty())return; input.setText("");
  android.content.SharedPreferences taskState=getSharedPreferences("task_state",0);
  String lower=s.toLowerCase(java.util.Locale.ROOT);
@@ -82,7 +83,20 @@ public class MainActivity extends Activity {
  else if(s.startsWith("/запомни ")) reply=answers.teach(s.substring(9))?"Ответ сохранён.":"Формат: /запомни вопрос => ответ";
  else if(s.equals("/статус")) reply="Обновлений весов: "+core.trainingSteps()+"; словарных связей: "+words.size()+"; ответов: "+answers.size()+"; фактов: "+facts.size()+"; знаний: "+knowledge.size();
  else if(dialogue.isFollowUp(s)) reply=dialogue.expandPrevious();
- else { String query=s; reply=facts.get(s); if(reply==null)reply=answers.match(query); if(reply==null)reply=learned.find(query); if(reply==null)reply=concepts.find(query); if(reply==null)reply=knowledge.search(query); if(reply==null)reply=new Reasoning(learned,knowledge,facts,answers).respond(query); if(reply!=null && reply.startsWith("Пока не знаю достоверного ответа")){
+ else { String query=s; reply=facts.get(s); if(reply==null)reply=answers.match(query); if(reply==null)reply=learned.find(query); if(reply==null)reply=concepts.find(query); if(reply==null)reply=knowledge.search(query);
+  if(reply==null && languageModel!=null){
+   final String question=s;
+   append("Ты: "+question+"\\nVladAI: Думаю локально…");
+   send.setEnabled(false);
+   new Thread(()->{
+    String generated;
+    try{generated=languageModel.generate("Вопрос: "+question+"\\nОтвет:",96,0.72f,40);}
+    catch(Exception e){generated="Локальная генерация завершилась ошибкой: "+e.getMessage();}
+    final String answer=generated.isEmpty()?"Пока не смог сформировать ответ. Попробуй переформулировать вопрос.":generated;
+    runOnUiThread(()->{dialogue.add(question,answer);append("VladAI: "+answer);send.setEnabled(true);});
+   }).start();return;
+  }
+  if(reply==null)reply=new Reasoning(learned,knowledge,facts,answers).respond(query); if(reply!=null && reply.startsWith("Пока не знаю достоверного ответа")){
    append("Ты: "+s+"\nVladAI: Попробую найти информацию…");
    final String question=s;
    send.setEnabled(false);
@@ -107,13 +121,24 @@ public class MainActivity extends Activity {
  int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
  android.graphics.drawable.GradientDrawable round(int color){android.graphics.drawable.GradientDrawable d=new android.graphics.drawable.GradientDrawable();d.setColor(color);d.setCornerRadius(dp(20));return d;}
  Button chip(String label){Button b=new Button(this);b.setText(label);b.setAllCaps(false);b.setTextColor(0xff202123);b.setTextSize(12);b.setMinWidth(0);b.setMinimumWidth(0);b.setPadding(dp(4),dp(4),dp(4),dp(4));b.setBackgroundTintList(null);b.setBackground(round(0xffeeeeee));return b;}
+ void loadLanguageModel(){
+  new Thread(()->{
+   try{
+    VladLM loaded=new VladLM(getApplicationContext());
+    languageModel=loaded;
+    runOnUiThread(()->append("VladAI: Собственная локальная модель загружена."));
+   }catch(Exception ignored){
+    // Standard APK may omit trained weights; memory/search fallback remains available.
+   }
+  }).start();
+ }
  void localModel(){
   String q=input.getText().toString().trim();
   if(q.isEmpty()){input.setError("Сначала введи текст");return;}
   input.setText("");append("Ты: "+q+"\nVladAI: Генерирую локально…");
   new Thread(()->{
    String result;
-   try{result=new VladLM(getApplicationContext()).generate(q,100);}
+   try{VladLM model=languageModel!=null?languageModel:new VladLM(getApplicationContext());result=model.generate(q,100,0.72f,40);}
    catch(Exception e){result="Модель недоступна: "+e.getMessage()+". Нужна сборка с весами.";}
    final String a=result;runOnUiThread(()->append("VladAI (экспериментальная модель): "+a));
   }).start();
