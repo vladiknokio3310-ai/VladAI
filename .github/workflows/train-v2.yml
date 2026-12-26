@@ -31,11 +31,32 @@ jobs:
         run: python model/v2/check_dataset.py --train model/v2/data/train.txt --valid model/v2/data/valid.txt --context 128
       - name: Test BPE tokenizer
         run: python model/v2/test_tokenizer.py
-      - name: Train v2 from scratch
+      - name: Restore previous training checkpoint
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            model/v2/checkpoint.pt
+            model/v2/checkpoint.last.pt
+            model/v2/checkpoint.metrics.jsonl
+            model/v2/tokenizer.json
+          key: vladai-v2-${{ github.run_id }}
+          restore-keys: |
+            vladai-v2-
+      - name: Train v2 (resume previous progress)
         env:
           STEPS: ${{ inputs.steps }}
         run: |
-          python model/v2/train.py --train model/v2/data/train.txt --valid model/v2/data/valid.txt --out model/v2/checkpoint.pt --tokenizer model/v2/tokenizer.json --steps "${STEPS:-100000}" --width 128 --heads 4 --layers 4 --length 128 --batch 8
+          python model/v2/train.py --train model/v2/data/train.txt --valid model/v2/data/valid.txt --out model/v2/checkpoint.pt --tokenizer model/v2/tokenizer.json --steps "${STEPS:-100000}" --resume --width 128 --heads 4 --layers 4 --length 128 --batch 8
+      - name: Save resumable checkpoint cache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            model/v2/checkpoint.pt
+            model/v2/checkpoint.last.pt
+            model/v2/checkpoint.metrics.jsonl
+            model/v2/tokenizer.json
+          key: vladai-v2-${{ github.run_id }}
       - name: Preserve training checkpoint even if a later step fails
         if: always()
         uses: actions/upload-artifact@v4
