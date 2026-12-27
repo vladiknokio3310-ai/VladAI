@@ -8,11 +8,11 @@ import java.util.concurrent.*;
 import java.nio.charset.StandardCharsets;
 
 public class TeamAI {
- public static final String[] NAMES={"OpenAI","Claude","DeepSeek","Grok","Gemini","Astra","Другой"};
+ public static final String[] NAMES={"OpenAI","Claude","DeepSeek","Grok","Gemini","Astra","Другой","Groq"};
  private final SharedPreferences p;
  public TeamAI(SharedPreferences p){this.p=p;}
- public String endpoint(int i){return p.getString("url"+i,new String[]{"https://api.openai.com/v1/chat/completions","https://api.anthropic.com/v1/messages","https://api.deepseek.com/chat/completions","https://api.x.ai/v1/chat/completions","https://generativelanguage.googleapis.com/v1beta/openai/chat/completions","",""}[i]);}
- public String model(int i){return p.getString("model"+i,new String[]{"gpt-4o-mini","claude-sonnet-4-5","deepseek-chat","grok-3-mini","gemini-2.5-flash","",""}[i]);}
+ public String endpoint(int i){return p.getString("url"+i,new String[]{"https://api.openai.com/v1/chat/completions","https://api.anthropic.com/v1/messages","https://api.deepseek.com/chat/completions","https://api.x.ai/v1/chat/completions","https://generativelanguage.googleapis.com/v1beta/openai/chat/completions","","","https://api.groq.com/openai/v1/chat/completions"}[i]);}
+ public String model(int i){return p.getString("model"+i,new String[]{"gpt-4o-mini","claude-sonnet-4-5","deepseek-chat","grok-3-mini","gemini-2.5-flash","","",""}[i]);}
  public String key(int i){return p.getString("key"+i,"");}
  public void save(int i,String url,String model,String key){p.edit().putString("url"+i,url.trim()).putString("model"+i,model.trim()).putString("key"+i,key.trim()).apply();}
  private String ask(int i,String prompt)throws Exception{
