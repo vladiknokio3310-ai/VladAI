@@ -48,87 +48,45 @@ public class MainActivity extends Activity {
  menuHeader.setOnClickListener(v->showMenu(research,teamButton,learn,send));
  autoStart();
  loadLanguageModel();
- send.setOnClickListener(v->{String s=input.getText().toString().trim(); if(s.isEmpty())return; input.setText("");
- android.content.SharedPreferences taskState=getSharedPreferences("task_state",0);
- String lower=s.toLowerCase(java.util.Locale.ROOT);
- if(!s.startsWith("/") && taskState.getBoolean("awaiting",false)){
-  taskState.edit().putBoolean("awaiting",false).putString("spec",s).apply();
-  String a="Записал задачу: "+s+"\nПока я не умею самостоятельно писать полноценные программы. Могу сохранить описание для дальнейшей работы.";
-  dialogue.add(s,a);append("Ты: "+s+"\nVladAI: "+a);return;
+ send.setOnClickListener(v->sendMessage(send));
  }
- if(!s.startsWith("/") && lower.matches("(сделаешь|напишешь|можешь написать|помоги написать|напиши|сделай) (скрипт|код|программу)[?!. ]*")){
-  taskState.edit().putBoolean("awaiting",true).apply();
-  String a="Да, давай разберёмся. Что должен делать скрипт?";
-  dialogue.add(s,a);append("Ты: "+s+"\nVladAI: "+a);return;
- }
- String reply;
- if(s.equals("/помощь")) reply="/связь понятие => объяснение; /связи; /удалисвязь понятие; /урок вопрос => ответ — сохранить проверенный урок; /уроки; /забылурок вопрос; /учить текст — обучение; /запомни вопрос => ответ; /забудь вопрос; /статус; /эволюция — состояние Evolution Engine; /экспортобучения — выгрузить датасет; /очистить — очистить чат; /факт ключ => значение; /факты; /удалифакт ключ; /дайфакт ключ; /знание вопрос => ответ; /знания; /удализнание вопрос; /контекст; /сбросконтекста; /модель вопрос — тест старой модели; /модель2 вопрос — тест BPE-модели v2.";
- else if(s.startsWith("/связь ")) reply=concepts.teach(s.substring(7))?"Связь сохранена.":"Формат: /связь понятие => объяснение";
- else if(s.equals("/связи")) reply=concepts.list();
- else if(s.startsWith("/удалисвязь ")) reply=concepts.remove(s.substring(12))?"Связь удалена.":"Связь не найдена.";
- else if(s.startsWith("/урок ")) reply=learned.learn(s.substring(6))?"Урок сохранён.":"Формат: /урок вопрос => проверенный ответ";
- else if(s.equals("/уроки")) reply=learned.list();
- else if(s.startsWith("/забылурок ")) reply=learned.remove(s.substring(11))?"Урок удалён.":"Урок не найден.";
- else if(s.equals("/контекст")) reply=dialogue.recentContext();
- else if(s.equals("/сбросконтекста")){dialogue.clear();reply="Контекст очищен.";}
- else if(s.startsWith("/знание ")) reply=knowledge.put(s.substring(8))?"Знание сохранено.":"Формат: /знание вопрос => ответ";
- else if(s.equals("/знания")) reply=knowledge.list();
- else if(s.startsWith("/удализнание ")) reply=knowledge.remove(s.substring(13))?"Знание удалено.":"Знание не найдено.";
- else if(s.startsWith("/факт ")) reply=facts.put(s.substring(6))?"Факт сохранён.":"Формат: /факт ключ => значение";
- else if(s.equals("/факты")) reply=facts.list();
- else if(s.startsWith("/удалифакт ")) reply=facts.remove(s.substring(11))?"Факт удалён.":"Факт не найден.";
- else if(s.startsWith("/дайфакт ")) {reply=facts.get(s.substring(9));if(reply==null)reply="Факт не найден.";}
- else if(s.equals("/очистить")){log="";dialogue.clear();reply="История чата очищена. Обучение сохранено.";}
- else if(s.startsWith("/забудь ")) reply=answers.forget(s.substring(8))?"Ответ удалён.":"Такого ответа нет.";
- else if(s.startsWith("/учить ")){int n=core.train(s.substring(7));words.train(s.substring(7));reply="Обучение завершено. Обновлений: "+n;}
- else if(s.startsWith("/запомни ")) reply=answers.teach(s.substring(9))?"Ответ сохранён.":"Формат: /запомни вопрос => ответ";
- else if(s.equals("/эволюция")) reply=EvolutionEngine.report(getApplicationContext(),distillation);
- else if(s.equals("/экспортобучения")) { android.content.Intent export=new android.content.Intent(android.content.Intent.ACTION_CREATE_DOCUMENT); export.addCategory(android.content.Intent.CATEGORY_OPENABLE); export.setType("application/x-ndjson"); export.putExtra(android.content.Intent.EXTRA_TITLE,"vladai_teacher_dataset.jsonl"); startActivityForResult(export,77); reply="Выбери место для сохранения датасета. После сохранения загрузи JSONL в Kaggle."; }
- else if(s.equals("/статус")) reply="Обновлений весов: "+core.trainingSteps()+"; словарных связей: "+words.size()+"; ответов: "+answers.size()+"; фактов: "+facts.size()+"; знаний: "+knowledge.size();
- else if(dialogue.isFollowUp(s)) reply=dialogue.expandPrevious();
- else { String query=s; reply=facts.get(s); if(reply==null)reply=answers.match(query); if(reply==null)reply=learned.find(query); if(reply==null)reply=concepts.find(query); if(reply==null)reply=knowledge.search(query);
-  if(isSmallTalk(s)) reply=new Reasoning(learned,knowledge,facts,answers).respond(s);
-  if(reply==null && !s.startsWith("/") && team!=null && team.hasConfiguredProvider()){
-   final String question=s;
-   append("Ты: "+question+"\nVladAI: Анализирую задачу…");
-   send.setEnabled(false);
-   new Thread(()->{
-    String generated;
-    try{generated=new CognitiveEngine(team).respond(question,dialogue.recentContext());}
-    catch(Exception e){generated="Не удалось получить ответ от API: "+e.getMessage();}
-    final String answer=generated==null||generated.trim().isEmpty()?"Пустой ответ от API. Попробуй ещё раз.":generated.trim();
-    runOnUiThread(()->{dialogue.add(question,answer);append("VladAI: "+answer);send.setEnabled(true);});
-   }).start();return;
-  }
-  if(reply==null && languageModelV2!=null && (s.startsWith("/модель2 ") || !s.startsWith("/"))){
-   final String question=s.startsWith("/модель2 ")?s.substring(9).trim():s;
-   final String prompt=dialogue.recentContext()+"Ты: "+question+"\nVladAI:";
-   append("Ты: "+question+"\nVladAI: Формирую ответ локальной моделью…");
-   send.setEnabled(false);
-   new Thread(()->{
-    String generated;
-    try{generated=languageModelV2.generate(prompt,48,0.72f,24);}
-    catch(Exception e){generated="Ошибка BPE-модели v2: "+e.getMessage();}
-    final String answer=generated.isEmpty()?"Модель пока не смогла сформировать ответ. Можно уточнить вопрос или воспользоваться поиском.":generated;
-    runOnUiThread(()->{dialogue.add(question,answer);append("VladAI: "+answer);send.setEnabled(true);});
-   }).start();return;
-  }
-  if(reply==null && languageModel!=null && s.startsWith("/модель ")){
-   final String question=s.substring(8).trim();
-   append("Ты: "+question+"\nVladAI: Думаю локально…");
-   send.setEnabled(false);
-   new Thread(()->{
-    String generated;
-    try{generated=languageModel.generate("Вопрос: "+question+"\nОтвет:",96,0.72f,40);}
-    catch(Exception e){generated="Локальная генерация завершилась ошибкой: "+e.getMessage();}
-    final String answer=generated.isEmpty()?"Пока не смог сформировать ответ. Попробуй переформулировать вопрос.":generated;
-    runOnUiThread(()->{dialogue.add(question,answer);append("VladAI: "+answer);send.setEnabled(true);});
-   }).start();return;
-  }
-  if(reply==null)reply=new Reasoning(learned,knowledge,facts,answers).respond(query); if(reply==null)reply="Пока не знаю ответа. Можешь уточнить вопрос или отдельно запустить научный поиск.";
-  dialogue.add(s,reply); }
- log+="\nТы: "+s+"\nVladAI: "+reply+"\n"; if(log.length()>30000)log=log.substring(log.length()-30000);
- history.setText(log); getSharedPreferences("chat",0).edit().putString("log",log).apply(); scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));});
+
+ void sendMessage(Button send){
+  String question=input.getText().toString().trim();
+  if(question.isEmpty()||!send.isEnabled())return;
+  input.setText("");
+  append("Ты: "+question+"\\nVladAI: Думаю…");
+  send.setEnabled(false);
+  new Thread(()->{
+   String answer=null;
+   try{
+    if(team!=null&&team.hasConfiguredProvider()){
+     answer=new CognitiveEngine(team).respond(question,dialogue.recentContext());
+    }else{
+     answer=facts.get(question);
+     if(answer==null)answer=answers.match(question);
+     if(answer==null)answer=learned.find(question);
+     if(answer==null)answer=concepts.find(question);
+     if(answer==null)answer=knowledge.search(question);
+     if(answer==null&&languageModelV2!=null){
+      answer=languageModelV2.generate(dialogue.recentContext()+"Пользователь: "+question+"\\nАссистент:",160,0.72f,40);
+     }
+     if(answer==null&&languageModel!=null){
+      answer=languageModel.generate("Вопрос: "+question+"\\nОтвет:",120,0.72f,40);
+     }
+     if(answer==null)answer=new Reasoning(learned,knowledge,facts,answers).respond(question);
+     if(answer==null||answer.trim().isEmpty())answer="Чтобы отвечать на обычные просьбы — писать код, рассказы и разбирать задачи — подключи хотя бы один API-провайдер в настройках. Команды вводить не нужно.";
+    }
+   }catch(Exception e){
+    answer="Не удалось получить ответ: "+e.getMessage();
+   }
+   final String result=answer==null||answer.trim().isEmpty()?"Не получилось сформировать ответ. Попробуй ещё раз.":answer.trim();
+   runOnUiThread(()->{
+    dialogue.add(question,result);
+    append("VladAI: "+result);
+    send.setEnabled(true);
+   });
+  }).start();
  }
 
  @Override
@@ -183,8 +141,8 @@ public class MainActivity extends Activity {
  }
  void showMenu(Button research,Button teamButton,Button learn,Button send){
   new android.app.AlertDialog.Builder(this).setTitle("Меню VladAI")
-   .setItems(new String[]{"Научный поиск","Совместная работа","Приложения","Автообучение","Команды","Локальная нейросеть"},(d,w)->{
-    if(w==0)research.performClick();else if(w==1)teamButton.performClick();else if(w==2)appsMenu();else if(w==3)learn.performClick();else if(w==5)localModel();else{input.setText("/помощь");send.performClick();}
+   .setItems(new String[]{"Научный поиск","Совместная работа","Приложения","Автообучение","Локальная нейросеть"},(d,w)->{
+    if(w==0)research.performClick();else if(w==1)teamButton.performClick();else if(w==2)appsMenu();else if(w==3)learn.performClick();else if(w==4)localModel();
    }).show();
  }
  void appsMenu(){
