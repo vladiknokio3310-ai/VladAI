@@ -88,12 +88,11 @@ public class MainActivity extends Activity {
   if(isSmallTalk(s)) reply=new Reasoning(learned,knowledge,facts,answers).respond(s);
   if(reply==null && !s.startsWith("/") && team!=null && team.hasConfiguredProvider()){
    final String question=s;
-   final String prompt=dialogue.recentContext()+"Ты — VladAI, полезный русскоязычный ИИ-ассистент. Отвечай прямо, точно и структурированно. Если не уверен — скажи об этом.\nВопрос: "+question;
-   append("Ты: "+question+"\nVladAI: Подключаю интеллектуальный движок…");
+   append("Ты: "+question+"\nVladAI: Анализирую задачу…");
    send.setEnabled(false);
    new Thread(()->{
     String generated;
-    try{generated=team.askBest(prompt);}
+    try{generated=new CognitiveEngine(team).respond(question,dialogue.recentContext());}
     catch(Exception e){generated="Не удалось получить ответ от API: "+e.getMessage();}
     final String answer=generated==null||generated.trim().isEmpty()?"Пустой ответ от API. Попробуй ещё раз.":generated.trim();
     runOnUiThread(()->{dialogue.add(question,answer);append("VladAI: "+answer);send.setEnabled(true);});
