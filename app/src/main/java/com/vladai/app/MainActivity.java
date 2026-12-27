@@ -22,18 +22,18 @@ public class MainActivity extends Activity {
  answers=new AnswerMemory(getSharedPreferences("answers",0));
  words=new WordMemory(getSharedPreferences("words",0));
 
- root=new LinearLayout(this);root.setOrientation(1);root.setBackgroundColor(0xffffffff);root.setPadding(dp(8),dp(8),dp(8),dp(8));setContentView(root);
- TextView title=new TextView(this);title.setText("VladAI");title.setTextSize(23);title.setTextColor(0xff171717);title.setPadding(dp(12),dp(8),0,dp(8));LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);root.addView(header); Button menuHeader=chip("☰");header.addView(menuHeader);header.addView(title,new LinearLayout.LayoutParams(0,-2,1));
+ root=new LinearLayout(this);root.setOrientation(1);root.setBackgroundColor(0xfff7f7f8);root.setPadding(dp(10),dp(6),dp(10),dp(10));setContentView(root);
+ TextView title=new TextView(this);title.setText("VladAI");title.setTextSize(21);title.setTypeface(null,android.graphics.Typeface.BOLD);title.setTextColor(0xff202123);title.setPadding(dp(12),dp(8),0,dp(8));LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);root.addView(header); Button menuHeader=chip("☰");menuHeader.setTextSize(18);menuHeader.setBackground(round(0xffeeeeef));header.addView(menuHeader);header.addView(title,new LinearLayout.LayoutParams(0,-2,1));
  Button menu=chip("☰  Меню");
  research=chip("Научный поиск");
  Button teamButton=chip("Совместная работа");
  Button learn=chip("Автообучение");
  scroll=new ScrollView(this);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
- history=new TextView(this);history.setTextSize(16);history.setTextColor(0xff202123);history.setPadding(dp(12),dp(12),dp(12),dp(12));history.setLineSpacing(dp(3),1);history.setTextIsSelectable(true);scroll.addView(history);
+ history=new TextView(this);history.setTextSize(16);history.setTextColor(0xff202123);history.setPadding(dp(14),dp(18),dp(14),dp(18));history.setLineSpacing(dp(3),1);history.setTextIsSelectable(true);scroll.addView(history);
  log=getSharedPreferences("chat",0).getString("log","VladAI: Привет! Чем помочь?\n");history.setText(log);
  LinearLayout composer=new LinearLayout(this);composer.setGravity(Gravity.CENTER_VERTICAL);root.addView(composer);
- input=new EditText(this);input.setHint("Спроси что угодно…");input.setHintTextColor(0xff777777);input.setTextColor(0xff171717);input.setMaxLines(5);input.setBackground(round(0xfff0f0f0));input.setPadding(dp(14),dp(10),dp(14),dp(10));composer.addView(input,new LinearLayout.LayoutParams(0,-2,1));
- Button send=chip("➤");composer.addView(send);
+ input=new EditText(this);input.setHint("Спроси что угодно…");input.setHintTextColor(0xff777777);input.setTextColor(0xff171717);input.setMaxLines(5);input.setBackground(round(0xffeeeeef));input.setPadding(dp(16),dp(13),dp(16),dp(13));input.setTextSize(16);composer.addView(input,new LinearLayout.LayoutParams(0,-2,1));
+ Button send=chip("↑");send.setTextSize(20);send.setTextColor(0xffffffff);send.setBackground(round(0xff202123));send.setPadding(dp(10),dp(4),dp(10),dp(4));composer.addView(send,new LinearLayout.LayoutParams(dp(48),dp(48)));
  research.setOnClickListener(v->{String q=input.getText().toString().trim();if(q.isEmpty()){input.setError("Введи тему исследования");return;}input.setText("");research.setEnabled(false);append("Ты: "+q+"\nVladAI: Ищу публикации…");new Thread(()->{String result;try{result=Research.run(q);}catch(Exception e){result="Ошибка поиска: "+e.getMessage();}final String answer=result;runOnUiThread(()->{append("VladAI: "+answer);research.setEnabled(true);
  if(answer.contains("Источники и аннотации:")){
   new android.app.AlertDialog.Builder(this).setTitle("Сохранить подборку?")
@@ -86,6 +86,19 @@ public class MainActivity extends Activity {
  else if(dialogue.isFollowUp(s)) reply=dialogue.expandPrevious();
  else { String query=s; reply=facts.get(s); if(reply==null)reply=answers.match(query); if(reply==null)reply=learned.find(query); if(reply==null)reply=concepts.find(query); if(reply==null)reply=knowledge.search(query);
   if(isSmallTalk(s)) reply=new Reasoning(learned,knowledge,facts,answers).respond(s);
+  if(reply==null && !s.startsWith("/") && team!=null && team.hasConfiguredProvider()){
+   final String question=s;
+   final String prompt=dialogue.recentContext()+"Ты — VladAI, полезный русскоязычный ИИ-ассистент. Отвечай прямо, точно и структурированно. Если не уверен — скажи об этом.\nВопрос: "+question;
+   append("Ты: "+question+"\nVladAI: Подключаю интеллектуальный движок…");
+   send.setEnabled(false);
+   new Thread(()->{
+    String generated;
+    try{generated=team.askBest(prompt);}
+    catch(Exception e){generated="Не удалось получить ответ от API: "+e.getMessage();}
+    final String answer=generated==null||generated.trim().isEmpty()?"Пустой ответ от API. Попробуй ещё раз.":generated.trim();
+    runOnUiThread(()->{dialogue.add(question,answer);append("VladAI: "+answer);send.setEnabled(true);});
+   }).start();return;
+  }
   if(reply==null && languageModelV2!=null && (s.startsWith("/модель2 ") || !s.startsWith("/"))){
    final String question=s.startsWith("/модель2 ")?s.substring(9).trim():s;
    final String prompt=dialogue.recentContext()+"Ты: "+question+"\nVladAI:";
