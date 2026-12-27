@@ -62,7 +62,7 @@ public class MainActivity extends Activity {
   dialogue.add(s,a);append("Ты: "+s+"\nVladAI: "+a);return;
  }
  String reply;
- if(s.equals("/помощь")) reply="/связь понятие => объяснение; /связи; /удалисвязь понятие; /урок вопрос => ответ — сохранить проверенный урок; /уроки; /забылурок вопрос; /учить текст — обучение; /запомни вопрос => ответ; /забудь вопрос; /статус; /очистить — очистить чат; /факт ключ => значение; /факты; /удалифакт ключ; /дайфакт ключ; /знание вопрос => ответ; /знания; /удализнание вопрос; /контекст; /сбросконтекста; /модель вопрос — тест старой модели; /модель2 вопрос — тест BPE-модели v2.";
+ if(s.equals("/помощь")) reply="/связь понятие => объяснение; /связи; /удалисвязь понятие; /урок вопрос => ответ — сохранить проверенный урок; /уроки; /забылурок вопрос; /учить текст — обучение; /запомни вопрос => ответ; /забудь вопрос; /статус; /эволюция — состояние Evolution Engine; /очистить — очистить чат; /факт ключ => значение; /факты; /удалифакт ключ; /дайфакт ключ; /знание вопрос => ответ; /знания; /удализнание вопрос; /контекст; /сбросконтекста; /модель вопрос — тест старой модели; /модель2 вопрос — тест BPE-модели v2.";
  else if(s.startsWith("/связь ")) reply=concepts.teach(s.substring(7))?"Связь сохранена.":"Формат: /связь понятие => объяснение";
  else if(s.equals("/связи")) reply=concepts.list();
  else if(s.startsWith("/удалисвязь ")) reply=concepts.remove(s.substring(12))?"Связь удалена.":"Связь не найдена.";
@@ -82,7 +82,7 @@ public class MainActivity extends Activity {
  else if(s.startsWith("/забудь ")) reply=answers.forget(s.substring(8))?"Ответ удалён.":"Такого ответа нет.";
  else if(s.startsWith("/учить ")){int n=core.train(s.substring(7));words.train(s.substring(7));reply="Обучение завершено. Обновлений: "+n;}
  else if(s.startsWith("/запомни ")) reply=answers.teach(s.substring(9))?"Ответ сохранён.":"Формат: /запомни вопрос => ответ";
- else if(s.equals("/статус")) reply="Обновлений весов: "+core.trainingSteps()+"; словарных связей: "+words.size()+"; ответов: "+answers.size()+"; фактов: "+facts.size()+"; знаний: "+knowledge.size();
+ else if(s.equals("/эволюция")) reply=EvolutionEngine.report(getApplicationContext(),distillation);\n else if(s.equals("/статус")) reply="Обновлений весов: "+core.trainingSteps()+"; словарных связей: "+words.size()+"; ответов: "+answers.size()+"; фактов: "+facts.size()+"; знаний: "+knowledge.size();
  else if(dialogue.isFollowUp(s)) reply=dialogue.expandPrevious();
  else { String query=s; reply=facts.get(s); if(reply==null)reply=answers.match(query); if(reply==null)reply=learned.find(query); if(reply==null)reply=concepts.find(query); if(reply==null)reply=knowledge.search(query);
   if(isSmallTalk(s)) reply=new Reasoning(learned,knowledge,facts,answers).respond(s);
