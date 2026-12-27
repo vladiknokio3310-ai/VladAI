@@ -2,7 +2,6 @@ name: Train VladAI model
 on:
   push:
     paths:
-      - '.github/workflows/train-model.yml'
       - 'model/**'
   workflow_dispatch:
     inputs:
