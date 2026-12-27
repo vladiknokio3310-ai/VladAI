@@ -12,17 +12,24 @@ public class TeamAI {
  private final SharedPreferences p;
  public TeamAI(SharedPreferences p){this.p=p;}
  public String endpoint(int i){return p.getString("url"+i,new String[]{"https://api.openai.com/v1/chat/completions","https://api.anthropic.com/v1/messages","https://api.deepseek.com/chat/completions","https://api.x.ai/v1/chat/completions","https://generativelanguage.googleapis.com/v1beta/openai/chat/completions","","","https://api.groq.com/openai/v1/chat/completions"}[i]);}
- public String model(int i){return p.getString("model"+i,new String[]{"gpt-4o-mini","claude-sonnet-4-5","deepseek-chat","grok-4.7","gemini-2.5-flash","","",""}[i]);}
+ public String model(int i){
+  String saved=p.getString("model"+i,null);
+  if(i==7&&(saved==null||saved.isEmpty()||saved.equals("llama-3.3-70b-versatile")||saved.startsWith("org_"))){
+   saved="openai/gpt-oss-20b";p.edit().putString("model7",saved).apply();
+  }
+  if(saved!=null&&!saved.isEmpty())return saved;
+  return new String[]{"gpt-4o-mini","claude-sonnet-4-5","deepseek-chat","grok-4.7","gemini-2.5-flash","","","openai/gpt-oss-20b"}[i];
+ }
  public String key(int i){return p.getString("key"+i,"");}
  public void save(int i,String url,String model,String key){p.edit().putString("url"+i,url.trim()).putString("model"+i,model.trim()).putString("key"+i,key.trim()).apply();}
  private String ask(int i,String prompt)throws Exception{
   String url=endpoint(i),key=key(i),model=model(i);
   if(!url.startsWith("https://")||key.isEmpty()||model.isEmpty())throw new Exception("Нет настроек");
   HttpURLConnection c=(HttpURLConnection)new URL(url).openConnection();
-  c.setConnectTimeout(20000);c.setReadTimeout(90000);c.setRequestMethod("POST");c.setDoOutput(true);c.setRequestProperty("Content-Type","application/json");
+  c.setConnectTimeout(10000);c.setReadTimeout(25000);c.setRequestMethod("POST");c.setDoOutput(true);c.setRequestProperty("Content-Type","application/json");
   boolean anthropic=i==1;
   if(anthropic){c.setRequestProperty("x-api-key",key);c.setRequestProperty("anthropic-version","2023-06-01");}else c.setRequestProperty("Authorization","Bearer "+key);
-  JSONObject body=new JSONObject();body.put("model",model);if(i==3)body.put("max_completion_tokens",4096);else body.put("max_tokens",4096);
+  JSONObject body=new JSONObject();body.put("model",model);if(i==3||i==7)body.put("max_completion_tokens",2048);else body.put("max_tokens",2048);
   JSONArray messages=new JSONArray();messages.put(new JSONObject().put("role","user").put("content",prompt));body.put("messages",messages);
   try(OutputStream out=c.getOutputStream()){out.write(body.toString().getBytes(StandardCharsets.UTF_8));}
   try{int status=c.getResponseCode();if(status<200||status>=300){String detail="";InputStream es=c.getErrorStream();if(es!=null){try(BufferedReader er=new BufferedReader(new InputStreamReader(es,StandardCharsets.UTF_8))){String line;StringBuilder eb=new StringBuilder();while((line=er.readLine())!=null)eb.append(line);detail=eb.toString();}}if(detail.length()>900)detail=detail.substring(0,900);throw new Exception("HTTP "+status+" от "+NAMES[i]+(detail.isEmpty()?"":": "+detail));}
