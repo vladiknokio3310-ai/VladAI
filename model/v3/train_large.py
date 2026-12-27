@@ -13,7 +13,7 @@ if __name__ == "__main__":
     if torch.cuda.get_device_properties(0).total_memory < 40 * 1024**3:
         raise SystemExit("At least 40 GiB GPU memory required; more may be needed.")
     defaults = [
-        "--width", "3072", "--heads", "24", "--layers", "24",
+        "--width", "1024", "--heads", "16", "--layers", "25",
         "--length", "256", "--batch", "1", "--dropout", "0.15",
         "--steps", "10000", "--train", "model/v2/data/train.txt",
         "--valid", "model/v2/data/valid.txt",
