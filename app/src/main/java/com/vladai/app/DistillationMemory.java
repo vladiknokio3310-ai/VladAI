@@ -98,5 +98,15 @@ public final class DistillationMemory {
   return n;
  }
 
+ public synchronized void exportTo(java.io.OutputStream output) throws java.io.IOException {
+  if (!dataset.exists()) return;
+  try (java.io.InputStream input = new java.io.FileInputStream(dataset)) {
+   byte[] buffer = new byte[8192];
+   int n;
+   while ((n = input.read(buffer)) != -1) output.write(buffer, 0, n);
+   output.flush();
+  }
+ }
+
  public File file() { return dataset; }
 }
