@@ -1,0 +1,6 @@
+name = "vladai-gateway"
+main = "src/index.js"
+compatibility_date = "2026-12-27"
+
+[observability]
+enabled = true
