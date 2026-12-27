@@ -5,6 +5,7 @@ import android.widget.*;
 import android.view.*;
 public class MainActivity extends Activity {
  TeamAI team;
+ DistillationMemory distillation;
  LearningMemory learned;
  ConceptMemory concepts;
 
@@ -42,7 +43,7 @@ public class MainActivity extends Activity {
    }).show();
  }
  });}).start();});
- team=new TeamAI(getSharedPreferences("team",0));teamButton.setOnClickListener(v->teamMenu());
+ team=new TeamAI(getSharedPreferences("team",0));distillation=new DistillationMemory(getApplicationContext());teamButton.setOnClickListener(v->teamMenu());
  learn.setOnClickListener(v->autoMenu());
  menuHeader.setOnClickListener(v->showMenu(research,teamButton,learn,send));
  autoStart();
@@ -286,7 +287,7 @@ public class MainActivity extends Activity {
    .setNegativeButton("Отмена",null).setPositiveButton("Запустить",(d,w)->{
     input.setText("");append("Ты: "+task+"\nVladAI: Команда работает…");
     new Thread(()->{String result;try{result=team.run(task,selected);}catch(Exception e){result="Ошибка: "+e.getMessage();}
-     final String a=result;runOnUiThread(()->append("VladAI: "+a));}).start();
+     final boolean saved=distillation.add(task,result);final int total=distillation.count();final String a=result;runOnUiThread(()->append("VladAI: "+a+(saved?"\\n\\nКандидат для обучения сохранён. Всего примеров: "+total:"\\n\\nИтог не сохранён: недостаточно данных или нет общего ответа.")));}).start();
    }).show();
  }
 }
