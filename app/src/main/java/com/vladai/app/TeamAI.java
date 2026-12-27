@@ -25,7 +25,7 @@ public class TeamAI {
   JSONObject body=new JSONObject();body.put("model",model);body.put("max_tokens",4096);
   JSONArray messages=new JSONArray();messages.put(new JSONObject().put("role","user").put("content",prompt));body.put("messages",messages);
   try(OutputStream out=c.getOutputStream()){out.write(body.toString().getBytes(StandardCharsets.UTF_8));}
-  try{int status=c.getResponseCode();if(status<200||status>=300)throw new Exception(status==401?"HTTP 401: неверный API-ключ":status==403?"HTTP 403: нет доступа":status==429?"HTTP 429: лимит или баланс":status==404?"HTTP 404: проверь ID модели и URL":"HTTP "+status);
+  try{int status=c.getResponseCode();if(status<200||status>=300){String detail="";InputStream es=c.getErrorStream();if(es!=null){try(BufferedReader er=new BufferedReader(new InputStreamReader(es,StandardCharsets.UTF_8))){String line;StringBuilder eb=new StringBuilder();while((line=er.readLine())!=null)eb.append(line);detail=eb.toString();}}if(detail.length()>900)detail=detail.substring(0,900);throw new Exception("HTTP "+status+" от "+NAMES[i]+(detail.isEmpty()?"":": "+detail));}
    StringBuilder b=new StringBuilder();try(BufferedReader r=new BufferedReader(new InputStreamReader(c.getInputStream(),StandardCharsets.UTF_8))){String line;while((line=r.readLine())!=null)b.append(line);}
    JSONObject j=new JSONObject(b.toString());
    if(anthropic){JSONArray a=j.getJSONArray("content");StringBuilder t=new StringBuilder();for(int k=0;k<a.length();k++)t.append(a.getJSONObject(k).optString("text"));return t.toString();}
@@ -39,12 +39,14 @@ public class TeamAI {
  }
  public String askBest(String prompt)throws Exception{
   int[] order={2,7,0,1,4,3,6,5};
-  Exception last=null;
+  Exception last=null;StringBuilder errors=new StringBuilder();int attempted=0;
   for(int i:order){
    if(key(i).isEmpty()||!endpoint(i).startsWith("https://")||model(i).isEmpty())continue;
-   try{return ask(i,prompt);}catch(Exception e){last=e;}
+   attempted++;
+   try{return ask(i,prompt);}catch(Exception e){last=e;errors.append(NAMES[i]).append(": ").append(e.getMessage()).append("\\n");}
   }
-  throw last==null?new Exception("Настрой API-ключ и ID модели в меню «Совместная работа»."):last;
+  if(attempted==0)throw new Exception("Нет настроенного провайдера. Проверь URL, ID модели и API-ключ в меню «Совместная работа».");
+  throw new Exception("Не удалось получить ответ ни от одного провайдера:\\n"+errors.toString().trim());
  }
  public String run(String task,boolean[] selected)throws Exception{
   ExecutorService pool=Executors.newFixedThreadPool(3);
