@@ -60,8 +60,9 @@ public class MainActivity extends Activity {
   String question=input.getText().toString().trim();
   if(question.isEmpty()||!send.isEnabled())return;
   input.setText("");
-  append("Ты: "+question+"\nVladAI: Думаю…");
+  append("Ты: "+question);
   send.setEnabled(false);
+  send.setText("…");
   new Thread(()->{
    String answer=null;
    try{
