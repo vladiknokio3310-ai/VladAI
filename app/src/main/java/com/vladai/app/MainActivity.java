@@ -242,9 +242,9 @@ public class MainActivity extends Activity {
  void autoMenu(){
   android.content.SharedPreferences p=getSharedPreferences("auto",0);
   new android.app.AlertDialog.Builder(this).setTitle("Автообучение")
-   .setMessage("Автоматически выбирать темы из программы и искать научные публикации при открытии приложения, не чаще раза в 6 часов. Сохраняются аннотации, а не новые веса нейросети. Нужен интернет.")
-   .setPositiveButton("Включить",(d,w)->{p.edit().putBoolean("enabled",true).putBoolean("automatic",true).apply();autoStart();})
-   .setNegativeButton("Выключить",(d,w)->p.edit().putBoolean("enabled",false).apply())
+   .setMessage("Раз в 6 часов команда подключённых ИИ будет создавать обучающий пример, проверять его в обсуждении и сохранять кандидата в датасет. Также собираются научные материалы. Это пополняет данные, но не меняет веса модели на телефоне: для этого нужен отдельный запуск обучения на GPU. Нужны минимум два API-ключа и интернет; запросы могут быть платными.")
+   .setPositiveButton("Включить",(d,w)->{p.edit().putBoolean("enabled",true).putBoolean("automatic",true).apply();TeacherCycle.schedule(this);autoStart();})
+   .setNegativeButton("Выключить",(d,w)->{p.edit().putBoolean("enabled",false).apply();TeacherCycle.cancel(this);})
    .setNeutralButton("Отмена",null).show();
  }
  void autoStart(){
