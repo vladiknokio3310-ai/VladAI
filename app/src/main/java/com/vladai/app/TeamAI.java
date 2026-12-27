@@ -32,6 +32,20 @@ public class TeamAI {
    return j.getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content");
   }finally{c.disconnect();}
  }
+ public boolean hasConfiguredProvider(){
+  int[] order={2,7,0,1,4,3,6,5};
+  for(int i:order)if(!key(i).isEmpty()&&endpoint(i).startsWith("https://")&&!model(i).isEmpty())return true;
+  return false;
+ }
+ public String askBest(String prompt)throws Exception{
+  int[] order={2,7,0,1,4,3,6,5};
+  Exception last=null;
+  for(int i:order){
+   if(key(i).isEmpty()||!endpoint(i).startsWith("https://")||model(i).isEmpty())continue;
+   try{return ask(i,prompt);}catch(Exception e){last=e;}
+  }
+  throw last==null?new Exception("Настрой API-ключ и ID модели в меню «Совместная работа»."):last;
+ }
  public String run(String task,boolean[] selected)throws Exception{
   ExecutorService pool=Executors.newFixedThreadPool(3);
   StringBuilder report=new StringBuilder();
