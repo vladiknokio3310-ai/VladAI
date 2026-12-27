@@ -34,7 +34,7 @@ public final class DistillationMemory {
    row.put("verified", false);
    row.put("created_at", System.currentTimeMillis());
    try (FileOutputStream out = new FileOutputStream(dataset, true)) {
-    out.write((row.toString() + "\\n").getBytes(StandardCharsets.UTF_8));
+    out.write((row.toString() + "\n").getBytes(StandardCharsets.UTF_8));
     out.flush();
    }
    return true;
