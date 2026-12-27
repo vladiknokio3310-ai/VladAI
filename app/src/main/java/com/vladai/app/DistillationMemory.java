@@ -81,11 +81,15 @@ public final class DistillationMemory {
   return false;
  }
 
- private String sha256(String value) throws Exception {
-  byte[] digest = MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8));
-  StringBuilder out = new StringBuilder();
-  for (byte b : digest) out.append(String.format(Locale.ROOT, "%02x", b & 0xff));
-  return out.toString();
+ private String sha256(String value) {
+  try {
+   byte[] digest = MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8));
+   StringBuilder out = new StringBuilder();
+   for (byte b : digest) out.append(String.format(Locale.ROOT, "%02x", b & 0xff));
+   return out.toString();
+  } catch (Exception e) {
+   throw new IllegalStateException("SHA-256 unavailable", e);
+  }
  }
 
  public synchronized int count() {
