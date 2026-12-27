@@ -62,7 +62,7 @@ public class MainActivity extends Activity {
   dialogue.add(s,a);append("Ты: "+s+"\nVladAI: "+a);return;
  }
  String reply;
- if(s.equals("/помощь")) reply="/связь понятие => объяснение; /связи; /удалисвязь понятие; /урок вопрос => ответ — сохранить проверенный урок; /уроки; /забылурок вопрос; /учить текст — обучение; /запомни вопрос => ответ; /забудь вопрос; /статус; /эволюция — состояние Evolution Engine; /очистить — очистить чат; /факт ключ => значение; /факты; /удалифакт ключ; /дайфакт ключ; /знание вопрос => ответ; /знания; /удализнание вопрос; /контекст; /сбросконтекста; /модель вопрос — тест старой модели; /модель2 вопрос — тест BPE-модели v2.";
+ if(s.equals("/помощь")) reply="/связь понятие => объяснение; /связи; /удалисвязь понятие; /урок вопрос => ответ — сохранить проверенный урок; /уроки; /забылурок вопрос; /учить текст — обучение; /запомни вопрос => ответ; /забудь вопрос; /статус; /эволюция — состояние Evolution Engine; /экспортобучения — выгрузить датасет; /очистить — очистить чат; /факт ключ => значение; /факты; /удалифакт ключ; /дайфакт ключ; /знание вопрос => ответ; /знания; /удализнание вопрос; /контекст; /сбросконтекста; /модель вопрос — тест старой модели; /модель2 вопрос — тест BPE-модели v2.";
  else if(s.startsWith("/связь ")) reply=concepts.teach(s.substring(7))?"Связь сохранена.":"Формат: /связь понятие => объяснение";
  else if(s.equals("/связи")) reply=concepts.list();
  else if(s.startsWith("/удалисвязь ")) reply=concepts.remove(s.substring(12))?"Связь удалена.":"Связь не найдена.";
@@ -83,6 +83,7 @@ public class MainActivity extends Activity {
  else if(s.startsWith("/учить ")){int n=core.train(s.substring(7));words.train(s.substring(7));reply="Обучение завершено. Обновлений: "+n;}
  else if(s.startsWith("/запомни ")) reply=answers.teach(s.substring(9))?"Ответ сохранён.":"Формат: /запомни вопрос => ответ";
  else if(s.equals("/эволюция")) reply=EvolutionEngine.report(getApplicationContext(),distillation);
+ else if(s.equals("/экспортобучения")) { android.content.Intent export=new android.content.Intent(android.content.Intent.ACTION_CREATE_DOCUMENT); export.addCategory(android.content.Intent.CATEGORY_OPENABLE); export.setType("application/x-ndjson"); export.putExtra(android.content.Intent.EXTRA_TITLE,"vladai_teacher_dataset.jsonl"); startActivityForResult(export,77); reply="Выбери место для сохранения датасета. После сохранения загрузи JSONL в Kaggle."; }
  else if(s.equals("/статус")) reply="Обновлений весов: "+core.trainingSteps()+"; словарных связей: "+words.size()+"; ответов: "+answers.size()+"; фактов: "+facts.size()+"; знаний: "+knowledge.size();
  else if(dialogue.isFollowUp(s)) reply=dialogue.expandPrevious();
  else { String query=s; reply=facts.get(s); if(reply==null)reply=answers.match(query); if(reply==null)reply=learned.find(query); if(reply==null)reply=concepts.find(query); if(reply==null)reply=knowledge.search(query);
@@ -128,6 +129,19 @@ public class MainActivity extends Activity {
   dialogue.add(s,reply); }
  log+="\nТы: "+s+"\nVladAI: "+reply+"\n"; if(log.length()>30000)log=log.substring(log.length()-30000);
  history.setText(log); getSharedPreferences("chat",0).edit().putString("log",log).apply(); scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));});
+ }
+
+ @Override
+ protected void onActivityResult(int requestCode,int resultCode,android.content.Intent data){
+  super.onActivityResult(requestCode,resultCode,data);
+  if(requestCode!=77||resultCode!=RESULT_OK||data==null||data.getData()==null)return;
+  try(java.io.OutputStream out=getContentResolver().openOutputStream(data.getData(),"wt")){
+   if(out==null)throw new java.io.IOException("Не удалось открыть файл");
+   distillation.exportTo(out);
+   Toast.makeText(this,"Датасет экспортирован: "+distillation.count()+" примеров",Toast.LENGTH_LONG).show();
+  }catch(Exception e){
+   Toast.makeText(this,"Ошибка экспорта: "+e.getMessage(),Toast.LENGTH_LONG).show();
+  }
  }
 
  boolean isSmallTalk(String s){
