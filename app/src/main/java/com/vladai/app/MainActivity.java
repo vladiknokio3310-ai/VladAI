@@ -55,7 +55,7 @@ public class MainActivity extends Activity {
   String question=input.getText().toString().trim();
   if(question.isEmpty()||!send.isEnabled())return;
   input.setText("");
-  append("Ты: "+question+"\\nVladAI: Думаю…");
+  append("Ты: "+question+"\nVladAI: Думаю…");
   send.setEnabled(false);
   new Thread(()->{
    String answer=null;
@@ -69,10 +69,10 @@ public class MainActivity extends Activity {
      if(answer==null)answer=concepts.find(question);
      if(answer==null)answer=knowledge.search(question);
      if(answer==null&&languageModelV2!=null){
-      answer=languageModelV2.generate(dialogue.recentContext()+"Пользователь: "+question+"\\nАссистент:",160,0.72f,40);
+      answer=languageModelV2.generate(dialogue.recentContext()+"Пользователь: "+question+"\nАссистент:",160,0.72f,40);
      }
      if(answer==null&&languageModel!=null){
-      answer=languageModel.generate("Вопрос: "+question+"\\nОтвет:",120,0.72f,40);
+      answer=languageModel.generate("Вопрос: "+question+"\nОтвет:",120,0.72f,40);
      }
      if(answer==null)answer=new Reasoning(learned,knowledge,facts,answers).respond(question);
      if(answer==null||answer.trim().isEmpty())answer="Чтобы отвечать на обычные просьбы — писать код, рассказы и разбирать задачи — подключи хотя бы один API-провайдер в настройках. Команды вводить не нужно.";
