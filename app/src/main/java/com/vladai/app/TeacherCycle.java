@@ -33,7 +33,15 @@ public final class TeacherCycle extends Worker {
   int index=prefs.getInt("teacher_index",0)%TOPICS.length; String topic=TOPICS[index];
   String task="Подготовь точный учебный материал на русском по теме: "+topic+". Объясни понятие, приведи пример и ограничения. Не выдумывай факты и источники; отмечай неопределённость.";
   try{String report=team.run(task,selected); DistillationMemory memory=new DistillationMemory(c);
-   if(memory.add(task,report)){prefs.edit().putInt("teacher_index",(index+1)%TOPICS.length).apply();android.util.Log.i("VladAI","Teacher example saved; total="+memory.count());return Result.success();}
+   if(memory.add(task,report)){
+    int marker=report.lastIndexOf("=== Итог команды ===");
+    String finalAnswer=marker>=0?report.substring(marker+"=== Итог команды ===".length()).trim():"";
+    int quality=EvolutionEngine.scoreCandidate(finalAnswer);
+    prefs.edit().putInt("teacher_index",(index+1)%TOPICS.length).apply();
+    EvolutionEngine.recordCycle(c,topic,quality,memory.count());
+    android.util.Log.i("VladAI","Evolution cycle saved; score="+quality+"; total="+memory.count());
+    return Result.success();
+   }
    return Result.retry();
   }catch(Exception e){android.util.Log.e("VladAI","Teacher cycle failed",e);return Result.retry();}
  }
