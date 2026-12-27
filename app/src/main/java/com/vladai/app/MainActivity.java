@@ -267,7 +267,7 @@ public class MainActivity extends Activity {
   EditText model=new EditText(this);model.setHint("ID модели");model.setText(team.model(i));fields.addView(model);
   EditText key=new EditText(this);key.setHint("API-ключ");key.setInputType(129);key.setText(team.key(i));fields.addView(key);
   Button portal=new Button(this);portal.setText("Открыть кабинет API");fields.addView(portal);
-  portal.setOnClickListener(v->{String[] links={"https://platform.openai.com/api-keys","https://platform.claude.com/keys/api-keys","https://platform.deepseek.com/api_keys","https://console.x.ai","https://aistudio.google.com/apikey","",""};
+  portal.setOnClickListener(v->{String[] links={"https://platform.openai.com/api-keys","https://platform.claude.com/keys/api-keys","https://platform.deepseek.com/api_keys","https://console.x.ai","https://aistudio.google.com/apikey","","","https://console.groq.com/keys"};
    if(links[i].isEmpty()){android.widget.Toast.makeText(this,"Укажи URL совместимого API вручную",0).show();return;}
    try{startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse(links[i])));}catch(Exception e){android.widget.Toast.makeText(this,"Не удалось открыть браузер",0).show();}
   });
