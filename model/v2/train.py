@@ -57,9 +57,12 @@ def batches(data,length,batch,device):
 
 def evaluate(model,data,length,batch,device,rounds=8):
     model.eval();losses=[]
+    generator=torch.Generator().manual_seed(12345)
     with torch.no_grad():
         for _ in range(rounds):
-            x,y=batches(data,length,batch,device)
+            starts=torch.randint(0,len(data)-length-1,(batch,),generator=generator)
+            x=torch.stack([data[i:i+length] for i in starts]).to(device)
+            y=torch.stack([data[i+1:i+length+1] for i in starts]).to(device)
             losses.append(F.cross_entropy(model(x).reshape(-1,model.lm_head.out_features),y.reshape(-1)).item())
     model.train();return sum(losses)/len(losses)
 
@@ -100,7 +103,11 @@ def main():
     total=sum(x.numel() for x in model.parameters())
     print(json.dumps({"device":device,"parameters":total,"vocab":tok.vocab_size,"train_tokens":len(train),"valid_tokens":len(valid)}),flush=True)
     metrics=out.with_suffix(".metrics.jsonl")
-    if start_step>=a.steps:raise SystemExit("checkpoint already reached requested --steps; increase --steps")
+    if start_step>=a.steps:
+        print("Checkpoint already reached target; nothing to train",flush=True)
+        return
+    stale=0
+    patience=5
     for step in range(start_step+1,a.steps+1):
         x,y=batches(train,a.length,a.batch,device)
         lr=a.lr*min(step/200,1.0)*0.5*(1+math.cos(math.pi*step/a.steps))
@@ -114,11 +121,18 @@ def main():
         if step%1000==0 or step==a.steps:
             val=evaluate(model,valid,a.length,a.batch,device)
             row={"step":step,"train_loss":float(loss.item()),"val_loss":val,"perplexity":math.exp(min(val,20)),"lr":lr,"best":val<best}
+            if val<best-0.01:
+                stale=0
+            else:
+                stale+=1
             if val<best:
                 best=val
                 torch.save({"config":cfg,"state":model.state_dict(),"step":step,"best_val":best,"tokenizer":a.tokenizer},out)
             torch.save({"config":cfg,"state":model.state_dict(),"optimizer":optimizer.state_dict(),"step":step,"best_val":best},last_path)
             with metrics.open("a",encoding="utf-8") as f:f.write(json.dumps(row)+"\n")
             print(json.dumps(row),flush=True)
+            if stale>=patience:
+                print("Early stopping: validation loss has not improved",flush=True)
+                break
     print("best_validation_loss",best,"checkpoint",out)
 if __name__=="__main__":main()
