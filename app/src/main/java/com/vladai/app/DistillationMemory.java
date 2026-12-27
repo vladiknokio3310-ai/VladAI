@@ -35,7 +35,7 @@ public final class DistillationMemory {
       lower.contains("не могу помочь с этим запросом")) return false;
 
   String fingerprint = sha256(q.toLowerCase(Locale.ROOT).replaceAll("\\s+", " ") +
-          "\\n" + answer.toLowerCase(Locale.ROOT).replaceAll("\\s+", " "));
+          "\n" + answer.toLowerCase(Locale.ROOT).replaceAll("\\s+", " "));
   try {
    if (dataset.exists() && dataset.length() >= MAX_DATASET_BYTES) return false;
    if (containsFingerprint(fingerprint)) return false;
@@ -47,7 +47,7 @@ public final class DistillationMemory {
    row.put("fingerprint", fingerprint);
    row.put("created_at", System.currentTimeMillis());
    try (FileOutputStream out = new FileOutputStream(dataset, true)) {
-    out.write((row.toString() + "\\n").getBytes(StandardCharsets.UTF_8));
+    out.write((row.toString() + "\n").getBytes(StandardCharsets.UTF_8));
     out.flush();
    }
    return true;
@@ -68,7 +68,7 @@ public final class DistillationMemory {
      // Compatibility with older records written before fingerprints existed.
      if (row.has("question") && row.has("answer")) {
       String old = sha256(row.optString("question").toLowerCase(Locale.ROOT).replaceAll("\\s+", " ") +
-              "\\n" + row.optString("answer").toLowerCase(Locale.ROOT).replaceAll("\\s+", " "));
+              "\n" + row.optString("answer").toLowerCase(Locale.ROOT).replaceAll("\\s+", " "));
       if (fingerprint.equals(old)) return true;
      }
     } catch (Exception ignored) {}
