@@ -22,7 +22,7 @@ public class TeamAI {
   c.setConnectTimeout(20000);c.setReadTimeout(90000);c.setRequestMethod("POST");c.setDoOutput(true);c.setRequestProperty("Content-Type","application/json");
   boolean anthropic=i==1;
   if(anthropic){c.setRequestProperty("x-api-key",key);c.setRequestProperty("anthropic-version","2023-06-01");}else c.setRequestProperty("Authorization","Bearer "+key);
-  JSONObject body=new JSONObject();body.put("model",model);body.put("max_tokens",1200);
+  JSONObject body=new JSONObject();body.put("model",model);body.put("max_tokens",4096);
   JSONArray messages=new JSONArray();messages.put(new JSONObject().put("role","user").put("content",prompt));body.put("messages",messages);
   try(OutputStream out=c.getOutputStream()){out.write(body.toString().getBytes(StandardCharsets.UTF_8));}
   try{int status=c.getResponseCode();if(status<200||status>=300)throw new Exception(status==401?"HTTP 401: неверный API-ключ":status==403?"HTTP 403: нет доступа":status==429?"HTTP 429: лимит или баланс":status==404?"HTTP 404: проверь ID модели и URL":"HTTP "+status);
