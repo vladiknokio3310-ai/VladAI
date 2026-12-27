@@ -27,7 +27,9 @@ public final class DistillationMemory {
   int at = teamReport.lastIndexOf(marker);
   if (at < 0) return false;
   String answer = teamReport.substring(at + marker.length()).trim();
-  if (answer.length() < 80 || answer.length() > 20000) return false;
+  if (answer.length() < 100 || answer.length() > 20000) return false;
+  int qualityScore = EvolutionEngine.scoreCandidate(answer);
+  if (qualityScore < 45) return false;
   String lower = answer.toLowerCase(Locale.ROOT);
   if (lower.contains("не удалось собрать общий итог") ||
       lower.contains("недостаточно ответов") ||
@@ -44,6 +46,8 @@ public final class DistillationMemory {
    row.put("answer", answer);
    row.put("source", "multi_model_consensus_candidate");
    row.put("verified", false);
+   row.put("quality_score", qualityScore);
+   row.put("quality_method", "structural_heuristic_not_fact_check");
    row.put("fingerprint", fingerprint);
    row.put("created_at", System.currentTimeMillis());
    try (FileOutputStream out = new FileOutputStream(dataset, true)) {
