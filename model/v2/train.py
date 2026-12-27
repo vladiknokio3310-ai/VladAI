@@ -46,8 +46,14 @@ class VladGPT(nn.Module):
         return self.lm_head(self.norm(x))
 
 def encode_file(path,tok):
-    text=Path(path).read_text(encoding="utf-8")
-    return torch.tensor(tok.encode(text),dtype=torch.long)
+    # BPE is trained per line: avoid quadratic encoding of the entire corpus.
+    # Preserve newlines, which are not part of any learned merge.
+    ids=[]
+    with Path(path).open(encoding="utf-8") as f:
+        for i,line in enumerate(f,1):
+            ids.extend(tok.encode(line))
+            if i%1000==0: print("Encoded lines",i,flush=True)
+    return torch.tensor(ids,dtype=torch.long)
 
 def batches(data,length,batch,device):
     starts=torch.randint(0,len(data)-length-1,(batch,))
