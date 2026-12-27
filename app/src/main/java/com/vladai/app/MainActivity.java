@@ -251,8 +251,21 @@ public class MainActivity extends Activity {
    .setItems(new String[]{"Запустить задачу","Настроить участников"},(d,w)->{if(w==0)startTeam();else configureTeam();}).show();
  }
  void configureTeam(){
-  new android.app.AlertDialog.Builder(this).setTitle("Поставщик API")
-   .setItems(TeamAI.NAMES,(d,w)->editProvider(w)).show();
+  String[] choices={"Единый сервер VladAI (один раз)","Локальные ключи провайдеров"};
+  new android.app.AlertDialog.Builder(this).setTitle("Подключение ИИ")
+   .setItems(choices,(d,w)->{if(w==0)editGateway();else new android.app.AlertDialog.Builder(this).setTitle("Поставщик API").setItems(TeamAI.NAMES,(x,i)->editProvider(i)).show();}).show();
+ }
+ void editGateway(){
+  android.content.SharedPreferences p=getSharedPreferences("team",0);
+  LinearLayout fields=new LinearLayout(this);fields.setOrientation(1);fields.setPadding(24,8,24,8);
+  EditText url=new EditText(this);url.setHint("Адрес Worker, например https://vladai-gateway.xxx.workers.dev");url.setSingleLine(true);url.setText(p.getString("gateway_url",""));fields.addView(url);
+  EditText token=new EditText(this);token.setHint("Единый секретный токен приложения");token.setSingleLine(true);token.setInputType(129);token.setText(p.getString("gateway_token",""));fields.addView(token);
+  new android.app.AlertDialog.Builder(this).setTitle("Единый сервер VladAI")
+   .setMessage("Введи адрес Cloudflare Worker и созданный тобой VLADAI_APP_TOKEN. Ключи OpenAI/DeepSeek/Groq и других провайдеров хранятся на сервере. После сохранения обычный чат будет обращаться к серверу автоматически.")
+   .setView(fields).setNegativeButton("Отмена",null)
+   .setNeutralButton("Отключить",(d,w)->{team.saveGateway("","");Toast.makeText(this,"Единый сервер отключён",Toast.LENGTH_SHORT).show();})
+   .setPositiveButton("Сохранить",(d,w)->{team.saveGateway(url.getText().toString(),token.getText().toString());Toast.makeText(this,"Настройки сервера сохранены",Toast.LENGTH_SHORT).show();})
+   .show();
  }
  void editProvider(int i){
   LinearLayout fields=new LinearLayout(this);fields.setOrientation(1);fields.setPadding(24,8,24,8);
