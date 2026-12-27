@@ -44,9 +44,9 @@ jobs:
             model/v2/checkpoint.last.pt
             model/v2/checkpoint.metrics.jsonl
             model/v2/tokenizer.json
-          key: vladai-v3-${{ hashFiles('model/v2/data/*.txt', 'model/v2/train.py', 'model/v2/tokenizer.py') }}-${{ github.run_id }}
+          key: vladai-v4-${{ hashFiles('model/v2/data/*.txt', 'model/v2/train.py', 'model/v2/tokenizer.py') }}-${{ github.run_id }}
           restore-keys: |
-            vladai-v3-${{ hashFiles('model/v2/data/*.txt', 'model/v2/train.py', 'model/v2/tokenizer.py') }}-
+            vladai-v4-${{ hashFiles('model/v2/data/*.txt', 'model/v2/train.py', 'model/v2/tokenizer.py') }}-
       - name: Train v2 (resume previous progress)
         env:
           REQUESTED_STEPS: ${{ inputs.steps }}
@@ -57,7 +57,7 @@ jobs:
             TARGET_STEPS="${REQUESTED_STEPS:-10000}"
           fi
           echo "Autonomous training target: ${TARGET_STEPS} total steps"
-          python model/v2/train.py --train model/v2/data/train.txt --valid model/v2/data/valid.txt --out model/v2/checkpoint.pt --tokenizer model/v2/tokenizer.json --steps "$TARGET_STEPS" --resume --width 128 --heads 4 --layers 4 --length 128 --batch 8
+          python model/v2/train.py --train model/v2/data/train.txt --valid model/v2/data/valid.txt --out model/v2/checkpoint.pt --tokenizer model/v2/tokenizer.json --steps "$TARGET_STEPS" --resume --width 256 --heads 8 --layers 8 --length 128 --batch 8 --dropout 0.15
       - name: Save resumable checkpoint cache
         if: always()
         uses: actions/cache/save@v4
@@ -67,7 +67,7 @@ jobs:
             model/v2/checkpoint.last.pt
             model/v2/checkpoint.metrics.jsonl
             model/v2/tokenizer.json
-          key: vladai-v3-${{ hashFiles('model/v2/data/*.txt', 'model/v2/train.py', 'model/v2/tokenizer.py') }}-${{ github.run_id }}
+          key: vladai-v4-${{ hashFiles('model/v2/data/*.txt', 'model/v2/train.py', 'model/v2/tokenizer.py') }}-${{ github.run_id }}
       - name: Preserve training checkpoint even if a later step fails
         if: always()
         uses: actions/upload-artifact@v4
