@@ -32,7 +32,7 @@ public class MainActivity extends Activity {
  history=new TextView(this);history.setTextSize(16);history.setTextColor(0xff202123);history.setPadding(dp(14),dp(18),dp(14),dp(18));history.setLineSpacing(dp(3),1);history.setTextIsSelectable(true);scroll.addView(history);
  log=getSharedPreferences("chat",0).getString("log","VladAI: Привет! Чем помочь?\n");history.setText(log);
  LinearLayout composer=new LinearLayout(this);composer.setGravity(Gravity.CENTER_VERTICAL);root.addView(composer);
- input=new EditText(this);input.setHint("Спроси что угодно…");input.setHintTextColor(0xff777777);input.setTextColor(0xff171717);input.setMaxLines(5);input.setBackground(round(0xffeeeeef));input.setPadding(dp(16),dp(13),dp(16),dp(13));input.setTextSize(16);composer.addView(input,new LinearLayout.LayoutParams(0,-2,1));
+ input=new EditText(this);input.setHint("Спроси что угодно…");input.setHintTextColor(0xff777777);input.setTextColor(0xff171717);input.setMaxLines(5);input.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEND);input.setBackground(round(0xffeeeeef));input.setPadding(dp(16),dp(13),dp(16),dp(13));input.setTextSize(16);composer.addView(input,new LinearLayout.LayoutParams(0,-2,1));
  Button send=chip("↑");send.setTextSize(20);send.setTextColor(0xffffffff);send.setBackground(round(0xff202123));send.setPadding(dp(10),dp(4),dp(10),dp(4));composer.addView(send,new LinearLayout.LayoutParams(dp(48),dp(48)));
  research.setOnClickListener(v->{String q=input.getText().toString().trim();if(q.isEmpty()){input.setError("Введи тему исследования");return;}input.setText("");research.setEnabled(false);append("Ты: "+q+"\nVladAI: Ищу публикации…");new Thread(()->{String result;try{result=Research.run(q);}catch(Exception e){result="Ошибка поиска: "+e.getMessage();}final String answer=result;runOnUiThread(()->{append("VladAI: "+answer);research.setEnabled(true);
  if(answer.contains("Источники и аннотации:")){
@@ -49,6 +49,11 @@ public class MainActivity extends Activity {
  autoStart();
  loadLanguageModel();
  send.setOnClickListener(v->sendMessage(send));
+ input.setOnEditorActionListener((v,actionId,event)->{
+  boolean enter=event!=null&&event.getKeyCode()==android.view.KeyEvent.KEYCODE_ENTER&&event.getAction()==android.view.KeyEvent.ACTION_DOWN;
+  if(actionId==android.view.inputmethod.EditorInfo.IME_ACTION_SEND||actionId==android.view.inputmethod.EditorInfo.IME_ACTION_DONE||enter){sendMessage(send);return true;}
+  return false;
+ });
  }
 
  void sendMessage(Button send){
@@ -85,6 +90,7 @@ public class MainActivity extends Activity {
     dialogue.add(question,result);
     append("VladAI: "+result);
     send.setEnabled(true);
+    send.setText("↑");
    });
   }).start();
  }
