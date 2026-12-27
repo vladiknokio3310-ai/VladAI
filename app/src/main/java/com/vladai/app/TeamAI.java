@@ -21,6 +21,26 @@ public class TeamAI {
   return new String[]{"gpt-4o-mini","claude-sonnet-4-5","deepseek-chat","grok-4.7","gemini-2.5-flash","","","openai/gpt-oss-20b"}[i];
  }
  public String key(int i){return p.getString("key"+i,"");}
+ public boolean hasGateway(){return !p.getString("gateway_url","").trim().isEmpty()&&!p.getString("gateway_token","").trim().isEmpty();}
+ private String askGateway(String prompt)throws Exception{
+  String base=p.getString("gateway_url","").trim();
+  if(!base.endsWith("/"))base+="/";
+  String token=p.getString("gateway_token","").trim();
+  HttpURLConnection c=(HttpURLConnection)new URL(base+"v1/chat/completions").openConnection();
+  c.setConnectTimeout(10000);c.setReadTimeout(30000);c.setRequestMethod("POST");c.setDoOutput(true);
+  c.setRequestProperty("Content-Type","application/json");c.setRequestProperty("Authorization","Bearer "+token);
+  JSONObject body=new JSONObject();body.put("provider","auto");body.put("max_tokens",2048);
+  JSONArray messages=new JSONArray();messages.put(new JSONObject().put("role","user").put("content",prompt));body.put("messages",messages);
+  try(OutputStream out=c.getOutputStream()){out.write(body.toString().getBytes(StandardCharsets.UTF_8));}
+  try{
+   int status=c.getResponseCode();InputStream stream=status>=200&&status<300?c.getInputStream():c.getErrorStream();
+   StringBuilder b=new StringBuilder();if(stream!=null)try(BufferedReader r=new BufferedReader(new InputStreamReader(stream,StandardCharsets.UTF_8))){String line;while((line=r.readLine())!=null)b.append(line);}
+   if(status<200||status>=300)throw new Exception("Gateway HTTP "+status+": "+b.toString().substring(0,Math.min(700,b.length())));
+   JSONObject j=new JSONObject(b.toString());
+   return j.getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content");
+  }finally{c.disconnect();}
+ }
+ public void saveGateway(String url,String token){p.edit().putString("gateway_url",url.trim()).putString("gateway_token",token.trim()).apply();}
  public void save(int i,String url,String model,String key){p.edit().putString("url"+i,url.trim()).putString("model"+i,model.trim()).putString("key"+i,key.trim()).apply();}
  private String ask(int i,String prompt)throws Exception{
   String url=endpoint(i),key=key(i),model=model(i);
@@ -44,7 +64,7 @@ public class TeamAI {
   for(int i:order)if(!key(i).isEmpty()&&endpoint(i).startsWith("https://")&&!model(i).isEmpty())return true;
   return false;
  }
- public String askBest(String prompt)throws Exception{
+ private boolean hasAnyDirectKey(){for(int i=0;i<NAMES.length;i++)if(!key(i).isEmpty())return true;return false;}\n public String askBest(String prompt)throws Exception{
   int[] order={2,7,0,1,4,3,6,5};
   Exception last=null;StringBuilder errors=new StringBuilder();int attempted=0;
   for(int i:order){
