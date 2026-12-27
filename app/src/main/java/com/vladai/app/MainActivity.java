@@ -53,13 +53,13 @@ public class MainActivity extends Activity {
  String lower=s.toLowerCase(java.util.Locale.ROOT);
  if(!s.startsWith("/") && taskState.getBoolean("awaiting",false)){
   taskState.edit().putBoolean("awaiting",false).putString("spec",s).apply();
-  String a="Записал задачу: "+s+"\\nПока я не умею самостоятельно писать полноценные программы. Могу сохранить описание для дальнейшей работы.";
-  dialogue.add(s,a);append("Ты: "+s+"\\nVladAI: "+a);return;
+  String a="Записал задачу: "+s+"\nПока я не умею самостоятельно писать полноценные программы. Могу сохранить описание для дальнейшей работы.";
+  dialogue.add(s,a);append("Ты: "+s+"\nVladAI: "+a);return;
  }
  if(!s.startsWith("/") && lower.matches("(сделаешь|напишешь|можешь написать|помоги написать|напиши|сделай) (скрипт|код|программу)[?!. ]*")){
   taskState.edit().putBoolean("awaiting",true).apply();
   String a="Да, давай разберёмся. Что должен делать скрипт?";
-  dialogue.add(s,a);append("Ты: "+s+"\\nVladAI: "+a);return;
+  dialogue.add(s,a);append("Ты: "+s+"\nVladAI: "+a);return;
  }
  String reply;
  if(s.equals("/помощь")) reply="/связь понятие => объяснение; /связи; /удалисвязь понятие; /урок вопрос => ответ — сохранить проверенный урок; /уроки; /забылурок вопрос; /учить текст — обучение; /запомни вопрос => ответ; /забудь вопрос; /статус; /очистить — очистить чат; /факт ключ => значение; /факты; /удалифакт ключ; /дайфакт ключ; /знание вопрос => ответ; /знания; /удализнание вопрос; /контекст; /сбросконтекста; /модель вопрос — тест старой модели; /модель2 вопрос — тест BPE-модели v2.";
@@ -149,7 +149,7 @@ public class MainActivity extends Activity {
   input.setText("");append("Ты: "+q+"\nVladAI: Генерирую локально…");
   new Thread(()->{
    String result;
-   try{if(languageModelV2!=null)result=languageModelV2.generate("Ты: "+q+"\\nVladAI:",120,0.75f,40);else{VladLM model=languageModel!=null?languageModel:new VladLM(getApplicationContext());result=model.generate(q,100,0.72f,40);}}
+   try{if(languageModelV2!=null)result=languageModelV2.generate("Ты: "+q+"\nVladAI:",120,0.75f,40);else{VladLM model=languageModel!=null?languageModel:new VladLM(getApplicationContext());result=model.generate(q,100,0.72f,40);}}
    catch(Exception e){result="Модель недоступна: "+e.getMessage()+". Нужна сборка с весами.";}
    final String a=result;runOnUiThread(()->append("VladAI (экспериментальная модель): "+a));
   }).start();
@@ -287,7 +287,7 @@ public class MainActivity extends Activity {
    .setNegativeButton("Отмена",null).setPositiveButton("Запустить",(d,w)->{
     input.setText("");append("Ты: "+task+"\nVladAI: Команда работает…");
     new Thread(()->{String result;try{result=team.run(task,selected);}catch(Exception e){result="Ошибка: "+e.getMessage();}
-     final boolean saved=distillation.add(task,result);final int total=distillation.count();final String a=result;runOnUiThread(()->append("VladAI: "+a+(saved?"\\n\\nКандидат для обучения сохранён. Всего примеров: "+total:"\\n\\nИтог не сохранён: недостаточно данных или нет общего ответа.")));}).start();
+     final boolean saved=distillation.add(task,result);final int total=distillation.count();final String a=result;runOnUiThread(()->append("VladAI: "+a+(saved?"\n\nКандидат для обучения сохранён. Всего примеров: "+total:"\n\nИтог не сохранён: недостаточно данных или нет общего ответа.")));}).start();
    }).show();
  }
 }
