@@ -58,7 +58,14 @@ jobs:
             TARGET_STEPS="${REQUESTED_STEPS:-10000}"
           fi
           echo "Autonomous VLM6 QAT training target: ${TARGET_STEPS} total steps"
-          python model/v6/train_qat.py --train model/v2/data/train.txt --valid model/v2/data/valid.txt --out model/v2/checkpoint.pt --tokenizer model/v2/tokenizer.json --steps "$TARGET_STEPS" --resume --width 192 --heads 6 --layers 6 --length 128 --batch 8 --dropout 0.15
+          RESUME_ARGS=()
+          if [ -f model/v2/checkpoint.last.pt ] && [ -f model/v2/tokenizer.json ]; then
+            RESUME_ARGS=(--resume)
+            echo "Resuming compatible VLM6 checkpoint"
+          else
+            echo "No checkpoint found; starting a fresh VLM6 run"
+          fi
+          python model/v6/train_qat.py --train model/v2/data/train.txt --valid model/v2/data/valid.txt --out model/v2/checkpoint.pt --tokenizer model/v2/tokenizer.json --steps "$TARGET_STEPS" "${RESUME_ARGS[@]}" --width 192 --heads 6 --layers 6 --length 128 --batch 8 --dropout 0.15
       - name: Save resumable checkpoint cache
         if: always()
         uses: actions/cache/save@v4
