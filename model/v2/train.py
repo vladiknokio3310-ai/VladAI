@@ -148,7 +148,7 @@ def main():
                 stale+=1
             if val<best:
                 best=val
-                torch.save({"config":cfg,"state":model.state_dict(),"step":step,"best_val":best,"tokenizer":a.tokenizer},out)
+                torch.save({"config":cfg,"state":model.state_dict(),"step":step,"best_val":best,"tokenizer":a.tokenizer,"tokenizer_sha256":digest},out)
             torch.save({"config":cfg,"state":model.state_dict(),"optimizer":optimizer.state_dict(),"step":step,"best_val":best,"tokenizer_sha256":digest},last_path)
             with metrics.open("a",encoding="utf-8") as f:f.write(json.dumps(row)+"\n")
             print(json.dumps(row),flush=True)
