@@ -6,6 +6,7 @@ on:
   push:
     paths:
       - 'model/v2/**'
+      - 'model/v6/**'
       - 'app/src/main/java/com/vladai/app/VladLM2.java'
       - 'app/src/main/java/com/vladai/app/MainActivity.java'
       - '.github/workflows/train-v2.yml'
@@ -16,7 +17,7 @@ on:
       steps:
         description: Total training steps
         required: true
-        default: '10000'
+        default: '5000'
 permissions:
   contents: read
 jobs:
@@ -44,20 +45,20 @@ jobs:
             model/v2/checkpoint.last.pt
             model/v2/checkpoint.metrics.jsonl
             model/v2/tokenizer.json
-          key: vladai-v5-${{ hashFiles('model/v2/data/*.txt', 'model/v2/train.py', 'model/v2/tokenizer.py', 'model/v6/train_qat.py', 'model/v6/export.py', 'model/v6/verify_export.py', 'model/v6/compare_quality.py') }}-${{ github.run_id }}
+          key: vladai-v6-w192-l6-${{ hashFiles('model/v2/data/*.txt', 'model/v2/train.py', 'model/v2/tokenizer.py', 'model/v6/train_qat.py', 'model/v6/export.py', 'model/v6/verify_export.py', 'model/v6/compare_quality.py') }}-${{ github.run_id }}
           restore-keys: |
-            vladai-v5-${{ hashFiles('model/v2/data/*.txt', 'model/v2/train.py', 'model/v2/tokenizer.py') }}-
-      - name: Train v2 (resume previous progress)
+            vladai-v6-w192-l6-${{ hashFiles('model/v2/data/*.txt', 'model/v2/train.py', 'model/v2/tokenizer.py', 'model/v6/train_qat.py') }}-
+      - name: Train VLM6 QAT model (resume previous progress)
         env:
           REQUESTED_STEPS: ${{ inputs.steps }}
         run: |
           if [ "$GITHUB_EVENT_NAME" = "schedule" ]; then
-            TARGET_STEPS=10000
+            TARGET_STEPS=5000
           else
             TARGET_STEPS="${REQUESTED_STEPS:-10000}"
           fi
-          echo "Autonomous training target: ${TARGET_STEPS} total steps"
-          python model/v6/train_qat.py --train model/v2/data/train.txt --valid model/v2/data/valid.txt --out model/v2/checkpoint.pt --tokenizer model/v2/tokenizer.json --steps "$TARGET_STEPS" --resume --width 512 --heads 8 --layers 12 --length 128 --batch 8 --dropout 0.15
+          echo "Autonomous VLM6 QAT training target: ${TARGET_STEPS} total steps"
+          python model/v6/train_qat.py --train model/v2/data/train.txt --valid model/v2/data/valid.txt --out model/v2/checkpoint.pt --tokenizer model/v2/tokenizer.json --steps "$TARGET_STEPS" --resume --width 192 --heads 6 --layers 6 --length 128 --batch 8 --dropout 0.15
       - name: Save resumable checkpoint cache
         if: always()
         uses: actions/cache/save@v4
@@ -67,7 +68,7 @@ jobs:
             model/v2/checkpoint.last.pt
             model/v2/checkpoint.metrics.jsonl
             model/v2/tokenizer.json
-          key: vladai-v5-${{ hashFiles('model/v2/data/*.txt', 'model/v2/train.py', 'model/v2/tokenizer.py') }}-${{ github.run_id }}
+          key: vladai-v6-w192-l6-${{ hashFiles('model/v2/data/*.txt', 'model/v2/train.py', 'model/v2/tokenizer.py', 'model/v6/train_qat.py', 'model/v6/export.py', 'model/v6/verify_export.py', 'model/v6/compare_quality.py') }}-${{ github.run_id }}
       - name: Preserve training checkpoint even if a later step fails
         if: always()
         uses: actions/upload-artifact@v4
@@ -100,9 +101,9 @@ jobs:
           SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           yes | "$SDKMANAGER" --licenses > /dev/null || true
           "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0"
-      - name: Build Android APK with v2 model
+      - name: Build Android APK with packed VLM6 model
         run: gradle :app:assembleDebug
-      - name: Verify APK contains exact VLM2 model
+      - name: Verify APK contains exact VLM6 model
         run: |
           python - <<'PY'
           import hashlib,zipfile
@@ -110,8 +111,9 @@ jobs:
           apk='app/build/outputs/apk/debug/app-debug.apk'
           with zipfile.ZipFile(apk) as z:
               embedded=z.read('assets/vladlm2.bin')
-          assert model==embedded, 'APK model bytes differ from exported VLM2'
-          print('PASS: APK embeds exact VLM2 model',len(model),'bytes',hashlib.sha256(model).hexdigest())
+          assert model[:4]==b'VLM6', 'export is not a VLM6 model'
+          assert embedded[:4]==b'VLM6' and model==embedded, 'APK model bytes differ from exported VLM6'
+          print('PASS: APK embeds exact VLM6 model',len(model),'bytes',hashlib.sha256(model).hexdigest())
           PY
       - uses: actions/upload-artifact@v4
         with:
@@ -120,7 +122,7 @@ jobs:
           retention-days: 7
       - uses: actions/upload-artifact@v4
         with:
-          name: VladAI-v2-training
+          name: VladAI-VLM6-training
           path: |
             model/v2/checkpoint.pt
             model/v2/checkpoint.last.pt
