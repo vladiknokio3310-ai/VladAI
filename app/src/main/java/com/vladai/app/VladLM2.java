@@ -10,7 +10,7 @@ import java.util.*;
 public final class VladLM2 {
     private final Map<String,float[]> w=new HashMap<>();
     private final Map<String,byte[]> qw=new HashMap<>();
-    private final Set<String> packed4=new HashSet<>();
+    private final Set<String> packed4=new HashSet<>(),binary=new HashSet<>();
     private final Map<String,Float> scales=new HashMap<>();
     private final byte[][] tokens;
     private final int[][] merges;
@@ -25,7 +25,8 @@ public final class VladLM2 {
     public VladLM2(Context context)throws IOException{
         try(DataInputStream in=new DataInputStream(new BufferedInputStream(context.getAssets().open("vladlm2.bin")))){
             byte[] magic=new byte[4];in.readFully(magic);
-            boolean four="VLM4".equals(new String(magic,StandardCharsets.US_ASCII));
+            boolean one="VLM5".equals(new String(magic,StandardCharsets.US_ASCII));
+            boolean four=one||"VLM4".equals(new String(magic,StandardCharsets.US_ASCII));
             boolean quant=four||"VLM3".equals(new String(magic,StandardCharsets.US_ASCII));
             if(!quant&&!"VLM2".equals(new String(magic,StandardCharsets.US_ASCII)))throw new IOException("VLM2 magic mismatch");
             vocab=readInt(in);width=readInt(in);heads=readInt(in);layers=readInt(in);length=readInt(in);
@@ -48,6 +49,7 @@ public final class VladLM2 {
                 for(int j=0;j<rank;j++){shape[j]=readInt(in);if(shape[j]<1)throw new IOException("invalid tensor shape");size*=shape[j];}
                 if(size>30000000)throw new IOException("tensor too large");
                 int kind=quant?in.readUnsignedByte():0;
+                if(kind==3&&one){float scale=Float.intBitsToFloat(readInt(in));if(!Float.isFinite(scale)||scale<=0||rank!=2)throw new IOException("invalid binary");byte[] a=new byte[(int)((size+7)/8)];in.readFully(a);qw.put(name,a);scales.put(name,scale);binary.add(name);continue;}
                 if(kind==2&&four){float scale=Float.intBitsToFloat(readInt(in));if(!Float.isFinite(scale)||scale<=0||rank!=2)throw new IOException("invalid int4");byte[] a=new byte[(int)((size+1)/2)];in.readFully(a);qw.put(name,a);scales.put(name,scale);packed4.add(name);continue;}
                 if(kind==1){float scale=Float.intBitsToFloat(readInt(in));if(!Float.isFinite(scale)||scale<=0||rank!=2)throw new IOException("invalid quantization");byte[] a=new byte[(int)size];in.readFully(a);qw.put(name,a);scales.put(name,scale);continue;}
                 if(kind!=0)throw new IOException("invalid tensor encoding");
@@ -61,7 +63,7 @@ public final class VladLM2 {
     public int vocabSize(){return vocab;}
     public int contextLength(){return length;}
     private float[] weight(String key){float[] a=w.get(key);if(a==null)throw new IllegalStateException("missing "+key);return a;}
-    private int qvalue(String name,byte[] q,int i){if(!packed4.contains(name))return q[i];int v=q[i>>>1]&255;return ((i&1)==0?v&15:v>>>4)-8;}
+    private int qvalue(String name,byte[] q,int i){if(binary.contains(name))return ((q[i>>>3]>>>(i&7))&1)==1?1:-1;if(!packed4.contains(name))return q[i];int v=q[i>>>1]&255;return ((i&1)==0?v&15:v>>>4)-8;}
     private float[] linear(float[] x,String key,int out){
         String name=key+".weight";byte[] q=qw.get(name);float scale=q==null?1f:scales.get(name);
         float[] m=q==null?weight(name):null,b=w.get(key+".bias"),y=new float[out];
