@@ -102,7 +102,7 @@ public class MainActivity extends Activity {
     while((n=in.read(block))!=-1){if(buf.size()+n>24000)throw new java.io.IOException("Файл больше 24 КБ");buf.write(block,0,n);}
     String source=new String(buf.toByteArray(),java.nio.charset.StandardCharsets.UTF_8);
     if(source.trim().isEmpty())throw new java.io.IOException("Пустой файл");
-    input.setText(input.getText().toString()+"\\n\\nИсходник для анализа:\\n"+source);
+    input.setText(input.getText().toString()+"\n\nИсходник для анализа:\n"+source);
     input.setSelection(input.length());
     Toast.makeText(this,"Исходник добавлен в задачу",Toast.LENGTH_SHORT).show();
    }catch(Exception e){Toast.makeText(this,"Ошибка чтения: "+e.getMessage(),Toast.LENGTH_LONG).show();}
