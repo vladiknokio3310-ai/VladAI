@@ -8,7 +8,7 @@ import urllib.request
 import urllib.error
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-HTML = """<!doctype html><html lang="ru"><meta charset="utf-8">
+HTML = r"""<!doctype html><html lang="ru"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>VladAI Council</title><style>
 body{font:16px system-ui;max-width:760px;margin:32px auto;padding:0 16px;background:#141923;color:#edf2ff}
@@ -20,7 +20,7 @@ textarea,input,button{font:inherit;padding:10px;border-radius:8px}textarea{width
 <script>
 document.getElementById('go').onclick=async()=>{
 const b=document.getElementById('go'),o=document.getElementById('out');b.disabled=true;o.textContent='Обсуждение идёт…';
-try{const r=await fetch('/run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({task:document.getElementById('task').value,rounds:Number(document.getElementById('rounds').value)})});const j=await r.json();o.textContent=j.error||j.transcript.map(x=>x.name+'\\n'+x.text).join('\\n\\n');}catch(e){o.textContent=String(e)}finally{b.disabled=false}
+try{const r=await fetch('/run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({task:document.getElementById('task').value,rounds:Number(document.getElementById('rounds').value)})});const j=await r.json();o.textContent=j.error||j.transcript.map(x=>x.name+'\n'+x.text).join('\n\n');}catch(e){o.textContent=String(e)}finally{b.disabled=false}
 };
 </script></html>"""
 
@@ -50,12 +50,12 @@ def run(task, rounds):
     context = "Project: VladAI, own neural network and Android app. No repository files supplied; distinguish assumptions from facts. Propose practical changes, not claims of completed work."
     for i in range(rounds):
         for name in ("GPT", "DeepSeek"):
-            history = "\\n".join(x["name"] + ": " + x["text"] for x in transcript)
-            prompt = task + "\\nPrevious discussion:\\n" + history
+            history = "\n".join(x["name"] + ": " + x["text"] for x in transcript)
+            prompt = task + "\nPrevious discussion:\n" + history
             if name == "GPT" and i:
-                prompt += "\\nReview objections and refine the plan."
+                prompt += "\nReview objections and refine the plan."
             if name == "DeepSeek":
-                prompt += "\\nCritique the proposal and suggest improvements."
+                prompt += "\nCritique the proposal and suggest improvements."
             answer = ask(name, [{"role": "system", "content": context}, {"role": "user", "content": prompt}])
             transcript.append({"name": name, "text": answer})
     return transcript
@@ -89,7 +89,7 @@ class Handler(BaseHTTPRequestHandler):
                 raise ValueError("Enter task and 1–3 rounds")
             transcript = run(task, rounds)
             with open("council-log.jsonl", "a", encoding="utf-8") as f:
-                f.write(json.dumps({"task": task, "transcript": transcript}, ensure_ascii=False) + "\\n")
+                f.write(json.dumps({"task": task, "transcript": transcript}, ensure_ascii=False) + "\n")
             result = {"transcript": transcript}
             code = 200
         except (ValueError, KeyError, OSError, TypeError) as e:
