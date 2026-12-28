@@ -328,10 +328,20 @@ public class MainActivity extends Activity {
   new android.app.AlertDialog.Builder(this).setTitle("Передать в ChatGPT")
    .setMessage("Скопировать задачу и ответы команды? Вставь их в чат ChatGPT вручную. Не передавай секреты.")
    .setNegativeButton("Закрыть",null)
-   .setPositiveButton("Копировать",(d,w)->{
+   .setNeutralButton("Копировать",(d,w)->{
     android.content.ClipboardManager cb=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
-    if(cb!=null){cb.setPrimaryClip(android.content.ClipData.newPlainText("Ответы команды", "Задача: "+task+"\n\nОтветы команды:\n"+result+"\n\nПроверь ответы и предложи итог."));Toast.makeText(this,"Скопировано для ChatGPT",Toast.LENGTH_SHORT).show();}
+    if(cb!=null){cb.setPrimaryClip(android.content.ClipData.newPlainText("Ответы команды", bridgeText(task,result)));Toast.makeText(this,"Скопировано",Toast.LENGTH_SHORT).show();}
+   })
+   .setPositiveButton("Поделиться",(d,w)->{
+    android.content.Intent share=new android.content.Intent(android.content.Intent.ACTION_SEND);
+    share.setType("text/plain");share.putExtra(android.content.Intent.EXTRA_TEXT,bridgeText(task,result));
+    try{startActivity(android.content.Intent.createChooser(share,"Передать в ChatGPT или другое приложение"));}
+    catch(Exception e){Toast.makeText(this,"Нет приложения для отправки",Toast.LENGTH_SHORT).show();}
    }).show();
+ }
+
+ String bridgeText(String task,String result){
+  return "Задача: "+task+"\n\nОтветы команды ИИ:\n"+result+"\n\nПроверь ответы, найди ошибки и предложи итог.";
  }
 
 }
