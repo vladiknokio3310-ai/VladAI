@@ -3,6 +3,8 @@ concurrency:
   group: vladai-v2-${{ github.ref }}
   cancel-in-progress: true
 on:
+  schedule:
+    - cron: '0 20 * * *'
   workflow_dispatch:
     inputs:
       steps:
@@ -44,7 +46,7 @@ jobs:
           REQUESTED_STEPS: ${{ inputs.steps }}
         run: |
           if [ "$GITHUB_EVENT_NAME" = "schedule" ]; then
-            TARGET_STEPS=5000
+            TARGET_STEPS=1000
           else
             TARGET_STEPS="${REQUESTED_STEPS:-5000}"
           fi
@@ -56,7 +58,7 @@ jobs:
           else
             echo "No checkpoint found; starting a fresh VLM6 run"
           fi
-          python model/v6/train_qat.py --train model/v2/data/train.txt --valid model/v2/data/valid.txt --out model/v2/checkpoint.pt --tokenizer model/v2/tokenizer.json --steps "$TARGET_STEPS" "${RESUME_ARGS[@]}" --width 192 --heads 6 --layers 6 --length 128 --batch 8 --dropout 0.15
+          python model/v6/train_qat.py --train model/v2/data/train.txt --valid model/v2/data/valid.txt --out model/v2/checkpoint.pt --tokenizer model/v2/tokenizer.json --steps "$TARGET_STEPS" "${RESUME_ARGS[@]}" --save-every 250 --width 192 --heads 6 --layers 6 --length 128 --batch 8 --dropout 0.15
       - name: Save resumable checkpoint cache
         if: always()
         uses: actions/cache/save@v4
