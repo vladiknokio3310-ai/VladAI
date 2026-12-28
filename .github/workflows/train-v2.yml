@@ -44,7 +44,7 @@ jobs:
             model/v2/checkpoint.last.pt
             model/v2/checkpoint.metrics.jsonl
             model/v2/tokenizer.json
-          key: vladai-v5-${{ hashFiles('model/v2/data/*.txt', 'model/v2/train.py', 'model/v2/tokenizer.py') }}-${{ github.run_id }}
+          key: vladai-v5-${{ hashFiles('model/v2/data/*.txt', 'model/v2/train.py', 'model/v2/tokenizer.py', 'model/v6/train_qat.py', 'model/v6/export.py', 'model/v6/verify_export.py', 'model/v6/compare_quality.py') }}-${{ github.run_id }}
           restore-keys: |
             vladai-v5-${{ hashFiles('model/v2/data/*.txt', 'model/v2/train.py', 'model/v2/tokenizer.py') }}-
       - name: Train v2 (resume previous progress)
@@ -57,7 +57,7 @@ jobs:
             TARGET_STEPS="${REQUESTED_STEPS:-10000}"
           fi
           echo "Autonomous training target: ${TARGET_STEPS} total steps"
-          python model/v2/train.py --train model/v2/data/train.txt --valid model/v2/data/valid.txt --out model/v2/checkpoint.pt --tokenizer model/v2/tokenizer.json --steps "$TARGET_STEPS" --resume --width 512 --heads 8 --layers 12 --length 128 --batch 8 --dropout 0.15
+          python model/v6/train_qat.py --train model/v2/data/train.txt --valid model/v2/data/valid.txt --out model/v2/checkpoint.pt --tokenizer model/v2/tokenizer.json --steps "$TARGET_STEPS" --resume --width 512 --heads 8 --layers 12 --length 128 --batch 8 --dropout 0.15
       - name: Save resumable checkpoint cache
         if: always()
         uses: actions/cache/save@v4
@@ -72,7 +72,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: VladAI-v2-training-progress
+          name: VladAI-VLM6-training-progress
           path: |
             model/v2/checkpoint.pt
             model/v2/checkpoint.last.pt
@@ -82,10 +82,12 @@ jobs:
           retention-days: 30
       - name: Smoke-test trained checkpoint on CPU
         run: python model/v2/smoke_test.py --checkpoint model/v2/checkpoint.pt --tokenizer model/v2/tokenizer.json
-      - name: Export VLM2
-        run: python model/v2/export.py --checkpoint model/v2/checkpoint.pt --tokenizer model/v2/tokenizer.json --out app/src/main/assets/vladlm2.bin
-      - name: Verify exported tensors and merges
-        run: python model/v2/verify_export.py --binary app/src/main/assets/vladlm2.bin --checkpoint model/v2/checkpoint.pt --tokenizer model/v2/tokenizer.json
+      - name: Compare dense and VLM6 validation quality
+        run: python model/v6/compare_quality.py --checkpoint model/v2/checkpoint.pt --tokenizer model/v2/tokenizer.json --valid model/v2/data/valid.txt --out model/v6/quality.json
+      - name: Export VLM6 for Android
+        run: python model/v6/export.py --checkpoint model/v2/checkpoint.pt --tokenizer model/v2/tokenizer.json --out app/src/main/assets/vladlm2.bin
+      - name: Verify packed VLM6 export
+        run: python model/v6/verify_export.py --binary app/src/main/assets/vladlm2.bin --checkpoint model/v2/checkpoint.pt --tokenizer model/v2/tokenizer.json
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -113,7 +115,7 @@ jobs:
           PY
       - uses: actions/upload-artifact@v4
         with:
-          name: VladAI-v2-APK
+          name: VladAI-VLM6-APK
           path: app/build/outputs/apk/debug/*.apk
           retention-days: 7
       - uses: actions/upload-artifact@v4
@@ -125,4 +127,5 @@ jobs:
             model/v2/checkpoint.metrics.jsonl
             model/v2/tokenizer.json
             app/src/main/assets/vladlm2.bin
+            model/v6/quality.json
           retention-days: 7
