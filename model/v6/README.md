@@ -8,4 +8,9 @@ Training uses the v2 loop and its normal dataset/tokenizer arguments. Only trans
 
 The offline sparse_experiment.py reports an ideal bit estimate and weight error, not language quality or speed. Its estimate excludes headers and alignment. The compensation is a row-constant correction, not a guarantee of recovered quality.
 
-No VLM6 packed exporter or Android runtime is included yet. Existing VLM2–5 export does not preserve this approximation. Compare validation loss and generation speed against the original model before increasing model size. No measured speedup or quality gain is claimed.
+VLM6 exporter and Android reader are experimental. Export a QAT checkpoint with:
+```sh
+python model/v6/export.py --checkpoint model/v2/checkpoint.pt
+python -m unittest discover -s model/v6 -p 'test_packed.py'
+```
+The format stores one 7-bit index/sign code in a byte per 64 weights, plus one float32 scale per matrix and one float32 residual per row. Embeddings and output remain int8. Android computes the sparse product directly without expanding transformer weights. This is not 0.1 bits/weight overall. Compare validation loss, actual file size, RAM and generation speed against VLM5 before increasing model size. No measured speedup or quality gain is claimed. Tests must be run before using the model.
