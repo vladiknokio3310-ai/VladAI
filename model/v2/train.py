@@ -80,10 +80,11 @@ def main():
     p.add_argument("--heads",type=int,default=6);p.add_argument("--layers",type=int,default=6)
     p.add_argument("--length",type=int,default=256);p.add_argument("--batch",type=int,default=16)
     p.add_argument("--vocab-size",type=int,default=2048);p.add_argument("--dropout",type=float,default=.1)
+    p.add_argument("--accumulation",type=int,default=1)
     p.add_argument("--precision",choices=["auto","fp32","fp16","bf16"],default="auto")
     p.add_argument("--lr",type=float,default=3e-4);p.add_argument("--seed",type=int,default=42);p.add_argument("--resume",action="store_true")
     a=p.parse_args()
-    if min(a.steps,a.width,a.heads,a.layers,a.length,a.batch,a.vocab_size)<1: p.error("all dimensions must be positive")
+    if min(a.steps,a.width,a.heads,a.layers,a.length,a.batch,a.vocab_size,a.accumulation)<1: p.error("all dimensions must be positive")
     random.seed(a.seed);torch.manual_seed(a.seed)
     train_text=Path(a.train).read_text(encoding="utf-8")
     # Never retrain a tokenizer when resuming: token IDs must retain their meaning.
@@ -132,7 +133,7 @@ def main():
     amp_dtype=torch.bfloat16 if precision=="bf16" else torch.float16
     scaler=torch.amp.GradScaler("cuda",enabled=device=="cuda" and precision=="fp16")
     total=sum(x.numel() for x in model.parameters())
-    print(json.dumps({"device":device,"precision":precision,"parameters":total,"vocab":tok.vocab_size,"train_tokens":len(train),"valid_tokens":len(valid)}),flush=True)
+    print(json.dumps({"device":device,"precision":precision,"effective_batch":a.batch*a.accumulation,"parameters":total,"vocab":tok.vocab_size,"train_tokens":len(train),"valid_tokens":len(valid)}),flush=True)
     metrics=out.with_suffix(".metrics.jsonl")
     if start_step>=a.steps:
         print("Checkpoint already reached target; nothing to train",flush=True)
@@ -142,19 +143,24 @@ def main():
     if device=="cuda": torch.cuda.synchronize()
     window_start=time.perf_counter(); window_step=start_step
     for step in range(start_step+1,a.steps+1):
-        x,y=batches(train,a.length,a.batch,device)
         lr=a.lr*min(step/200,1.0)*0.5*(1+math.cos(math.pi*step/a.steps))
         for group in optimizer.param_groups:group["lr"]=lr
         optimizer.zero_grad(set_to_none=True)
-        with torch.autocast(device_type="cuda",dtype=amp_dtype,enabled=device=="cuda" and precision!="fp32"):
-            loss=F.cross_entropy(model(x).reshape(-1,tok.vocab_size),y.reshape(-1))
-        scaler.scale(loss).backward();scaler.unscale_(optimizer)
+        loss_sum=torch.zeros((),device=device)
+        for _ in range(a.accumulation):
+            x,y=batches(train,a.length,a.batch,device)
+            with torch.autocast(device_type="cuda",dtype=amp_dtype,enabled=device=="cuda" and precision!="fp32"):
+                loss=F.cross_entropy(model(x).reshape(-1,tok.vocab_size),y.reshape(-1))
+            loss_sum+=loss.detach()
+            scaler.scale(loss/a.accumulation).backward()
+        loss=loss_sum/a.accumulation
+        scaler.unscale_(optimizer)
         torch.nn.utils.clip_grad_norm_(model.parameters(),1.0)
         scaler.step(optimizer);scaler.update()
         if step%1000==0 or step==a.steps:
             if device=="cuda": torch.cuda.synchronize()
             elapsed=max(time.perf_counter()-window_start,1e-9)
-            tokens_per_sec=(step-window_step)*a.batch*a.length/elapsed
+            tokens_per_sec=(step-window_step)*a.batch*a.length*a.accumulation/elapsed
             val=evaluate(model,valid,a.length,a.batch,device)
             row={"tokens_per_sec":round(tokens_per_sec,1),"precision":precision,"step":step,"train_loss":float(loss.item()),"val_loss":val,"perplexity":math.exp(min(val,20)),"lr":lr,"best":val<best}
             if val<best-0.01:
