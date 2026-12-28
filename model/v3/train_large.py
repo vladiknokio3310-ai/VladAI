@@ -10,8 +10,8 @@ from train import main
 if __name__ == "__main__":
     if not torch.cuda.is_available():
         raise SystemExit("Large model requires a CUDA training server; CPU training disabled.")
-    if torch.cuda.get_device_properties(0).total_memory < 12 * 1024**3:
-        raise SystemExit("At least 12 GiB GPU memory required; more may be needed.")
+    if torch.cuda.get_device_properties(0).total_memory < 40 * 1024**3:
+        raise SystemExit("At least 40 GiB GPU memory required; more may be needed.")
     defaults = [
         "--width", "3072", "--heads", "24", "--layers", "24",
         "--length", "256", "--batch", "1", "--dropout", "0.15",
