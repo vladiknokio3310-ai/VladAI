@@ -32,7 +32,7 @@ def pack_sparse(t):
     groups = torch.nn.functional.pad(flat, (0, (-flat.numel()) % 64)).reshape(-1, 64)
     idx = groups.abs().argmax(dim=1)
     selected = groups.gather(1, idx[:, None]).squeeze(1)
-    scale = selected.abs().mean().clamp_min(1e-12)
+    scale = selected.abs().mean()
     signed = torch.where(selected < 0, -scale, scale)
     sparse = torch.zeros_like(groups).scatter_(1, idx[:, None], signed[:, None])
     sparse = sparse.flatten()[:flat.numel()].reshape_as(t)
