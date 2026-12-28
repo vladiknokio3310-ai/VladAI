@@ -5,6 +5,9 @@ from pathlib import Path
 def paragraphs(path):
     text = Path(path).read_text(encoding="utf-8")
     rows = [part.strip() for part in text.split("\n\n") if part.strip()]
+    # Wikipedia corpus files contain one complete document per line.
+    if len(rows) < 2:
+        rows = [line.strip() for line in text.splitlines() if line.strip()]
     if not text.strip():
         raise ValueError(f"{path}: file is empty")
     if len(rows) != len(set(rows)):
