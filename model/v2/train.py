@@ -84,8 +84,9 @@ def main():
     p.add_argument("--precision",choices=["auto","fp32","fp16","bf16"],default="auto")
     p.add_argument("--lr",type=float,default=3e-4);p.add_argument("--seed",type=int,default=42);p.add_argument("--resume",action="store_true")
     p.add_argument("--save-every",type=int,default=1000,help="validate and checkpoint every N steps")
+    p.add_argument("--tokenizer-chars",type=int,default=100000,help="maximum training characters used to learn BPE merges")
     a=p.parse_args()
-    if min(a.steps,a.width,a.heads,a.layers,a.length,a.batch,a.vocab_size,a.accumulation,a.save_every)<1: p.error("all dimensions and save-every must be positive")
+    if min(a.steps,a.width,a.heads,a.layers,a.length,a.batch,a.vocab_size,a.accumulation,a.save_every,a.tokenizer_chars)<1: p.error("all dimensions and save-every must be positive")
     random.seed(a.seed);torch.manual_seed(a.seed)
     train_text=Path(a.train).read_text(encoding="utf-8")
     # Never retrain a tokenizer when resuming: token IDs must retain their meaning.
@@ -100,8 +101,10 @@ def main():
         if previous.get("tokenizer_sha256")!=digest:
             raise SystemExit("Tokenizer fingerprint missing or different; refusing unsafe resume")
     else:
-        print("Preparing tokenizer on a 4000-character sample",flush=True)
-        tok=ByteBPE().train(train_text[:4000],a.vocab_size)
+        if not train_text.strip(): raise SystemExit("Training corpus is empty")
+        sample=train_text[:a.tokenizer_chars]
+        print(json.dumps({"tokenizer_training_chars":len(sample),"tokenizer_target_vocab":a.vocab_size}),flush=True)
+        tok=ByteBPE().train(sample,a.vocab_size)
         tok.save(a.tokenizer)
         digest=hashlib.sha256(Path(a.tokenizer).read_bytes()).hexdigest()
     print("Tokenizer ready; encoding corpus",flush=True)
