@@ -80,6 +80,42 @@ public class TeamAI {
   if(attempted==0)throw new Exception("Нет настроенного провайдера. Проверь URL, ID модели и API-ключ в меню «Совместная работа».");
   throw new Exception("Не удалось получить ответ ни от одного провайдера:\\n"+errors.toString().trim());
  }
+ // Development proposals only: no repository writes or execution.
+ public String develop(String task,boolean[] selected)throws Exception{
+  List<Integer> ids=new ArrayList<>();
+  for(int i=0;i<NAMES.length;i++)if(i<selected.length&&selected[i]&&!key(i).isEmpty())ids.add(i);
+  if(ids.size()<2)throw new Exception("Нужны два настроенных участника.");
+  ExecutorService pool=Executors.newFixedThreadPool(Math.min(3,ids.size()));
+  StringBuilder report=new StringBuilder(), drafts=new StringBuilder(), reviews=new StringBuilder();
+  try{
+   LinkedHashMap<Integer,Future<String>> jobs=new LinkedHashMap<>();
+   for(int i:ids){final int n=i;jobs.put(i,pool.submit(()->ask(n,
+    "Ты разработчик VladAI. Предложи конкретное улучшение. Укажи файлы, изменения, тесты и ограничения. "+
+    "Не выдумывай содержимое репозитория и не утверждай, что код уже собран. Задача:\n"+task)));}
+   List<Integer> ok=new ArrayList<>();
+   for(Map.Entry<Integer,Future<String>> e:jobs.entrySet()){
+    try{String a=e.getValue().get();if(a==null||a.trim().isEmpty())throw new Exception("Пустой ответ");
+     ok.add(e.getKey());drafts.append(NAMES[e.getKey()]).append(": ").append(a).append("\n\n");
+    }catch(Exception ex){report.append(NAMES[e.getKey()]).append(": нет ответа\n");}
+   }
+   if(ok.size()<2)return report.append("Недостаточно ответов для взаимной проверки.\n").append(drafts).toString();
+   LinkedHashMap<Integer,Future<String>> checks=new LinkedHashMap<>();
+   for(int i:ok){final int n=i;checks.put(i,pool.submit(()->ask(n,
+    "Проверь предложения других разработчиков: ошибки, совместимость, тесты. Не утверждай, что тесты запущены. "+
+    "Задача: "+task+"\nПредложения:\n"+drafts)));}
+   for(Map.Entry<Integer,Future<String>> e:checks.entrySet()){
+    try{String a=e.getValue().get();if(a!=null&&!a.trim().isEmpty())reviews.append(NAMES[e.getKey()]).append(": ").append(a).append("\n\n");}
+    catch(Exception ignored){}
+   }
+   report.append("=== Предложения ===\n").append(drafts).append("=== Проверка ===\n").append(reviews);
+   if(reviews.length()==0)return report.append("Проверка не удалась.").toString();
+   try{String result=ask(ok.get(0),"Составь итоговый план разработки VladAI: конкретные изменения, код при наличии контекста, тесты и риски. "+
+    "Не утверждай, что изменения применены или проверены.\nЗадача: "+task+"\nПредложения: "+drafts+"\nПроверка: "+reviews);
+    report.append("=== Итоговый план ===\n").append(result);
+   }catch(Exception ex){report.append("Не удалось собрать итоговый план.");}
+   return report.toString();
+  }finally{pool.shutdownNow();}
+ }
  public String run(String task,boolean[] selected)throws Exception{
   ExecutorService pool=Executors.newFixedThreadPool(3);
   StringBuilder report=new StringBuilder();
