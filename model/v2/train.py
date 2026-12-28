@@ -85,10 +85,23 @@ def main():
     if min(a.steps,a.width,a.heads,a.layers,a.length,a.batch,a.vocab_size)<1: p.error("all dimensions must be positive")
     random.seed(a.seed);torch.manual_seed(a.seed)
     train_text=Path(a.train).read_text(encoding="utf-8")
-    print("Preparing tokenizer on a 4000-character sample",flush=True)
-    tok=ByteBPE().train(train_text[:4000],a.vocab_size)
+    # Never retrain a tokenizer when resuming: token IDs must retain their meaning.
+    import hashlib
+    out=Path(a.out); last_path=out.with_suffix(".last.pt")
+    if a.resume:
+        if not last_path.exists() or not Path(a.tokenizer).exists():
+            raise SystemExit("Resume requires both last checkpoint and original tokenizer")
+        previous=torch.load(last_path,map_location="cpu",weights_only=True)
+        tok=ByteBPE.load(a.tokenizer)
+        digest=hashlib.sha256(Path(a.tokenizer).read_bytes()).hexdigest()
+        if previous.get("tokenizer_sha256")!=digest:
+            raise SystemExit("Tokenizer fingerprint missing or different; refusing unsafe resume")
+    else:
+        print("Preparing tokenizer on a 4000-character sample",flush=True)
+        tok=ByteBPE().train(train_text[:4000],a.vocab_size)
+        tok.save(a.tokenizer)
+        digest=hashlib.sha256(Path(a.tokenizer).read_bytes()).hexdigest()
     print("Tokenizer ready; encoding corpus",flush=True)
-    tok.save(a.tokenizer)
     train=encode_file(a.train,tok);valid=encode_file(a.valid,tok)
     if len(train)<a.length+2 or len(valid)<a.length+2:raise SystemExit("train/validation data too small for selected context length")
     device="cuda" if torch.cuda.is_available() else "cpu"
@@ -136,7 +149,7 @@ def main():
             if val<best:
                 best=val
                 torch.save({"config":cfg,"state":model.state_dict(),"step":step,"best_val":best,"tokenizer":a.tokenizer},out)
-            torch.save({"config":cfg,"state":model.state_dict(),"optimizer":optimizer.state_dict(),"step":step,"best_val":best},last_path)
+            torch.save({"config":cfg,"state":model.state_dict(),"optimizer":optimizer.state_dict(),"step":step,"best_val":best,"tokenizer_sha256":digest},last_path)
             with metrics.open("a",encoding="utf-8") as f:f.write(json.dumps(row)+"\n")
             print(json.dumps(row),flush=True)
             if stale>=patience:
