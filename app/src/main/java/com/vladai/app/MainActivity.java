@@ -66,16 +66,24 @@ public class MainActivity extends Activity {
   new Thread(()->{
    String answer=null;
    try{
-    if(team!=null&&team.hasConfiguredProvider()){
-     answer=new CognitiveEngine(team).respond(question,dialogue.recentContext());
-    }else{
-     answer=facts.get(question);
-     if(answer==null)answer=answers.match(question);
-     if(answer==null)answer=learned.find(question);
-     if(answer==null)answer=concepts.find(question);
-     if(answer==null)answer=knowledge.search(question);
-     if(answer==null)answer=new Reasoning(learned,knowledge,facts,answers).respond(question);
-     if(answer==null||answer.trim().isEmpty())answer="Чтобы отвечать на обычные просьбы — писать код, рассказы и разбирать задачи — подключи хотя бы один API-провайдер в настройках. Команды вводить не нужно.";
+    // Offline-first: ordinary chat never sends messages to external providers.
+    answer=LocalMath.solve(question);
+    if(answer==null)answer=facts.get(question);
+    if(answer==null)answer=answers.match(question);
+    if(answer==null)answer=learned.find(question);
+    if(answer==null)answer=concepts.find(question);
+    if(answer==null)answer=knowledge.search(question);
+    if(answer==null)answer=new Reasoning(learned,knowledge,facts,answers).respond(question);
+    // Use the local language model only when its weights are present.
+    if(answer==null||answer.startsWith("Пока не знаю достоверного ответа")){
+     try{
+      VladLM2 model=languageModelV2;
+      if(model==null){model=new VladLM2(getApplicationContext());languageModelV2=model;}
+      String generated=model.generate("Ты: "+question+"\\nVladAI:",120,0.7f,40);
+      if(generated!=null&&!generated.trim().isEmpty())answer="Локальная модель (экспериментально): "+generated.trim();
+     }catch(Exception unavailable){
+      if(answer==null)answer="Локальная модель недоступна: нужны веса.";
+     }
     }
    }catch(Exception e){
     answer="Не удалось получить ответ: "+e.getMessage();
