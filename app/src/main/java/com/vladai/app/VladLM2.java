@@ -9,6 +9,8 @@ import java.util.*;
 /** Experimental CPU runtime for the native VladAI v2 BPE Transformer. */
 public final class VladLM2 {
     private final Map<String,float[]> w=new HashMap<>();
+    private final Map<String,byte[]> qw=new HashMap<>();
+    private final Map<String,Float> scales=new HashMap<>();
     private final byte[][] tokens;
     private final int[][] merges;
     private final HashMap<Long,Integer> mergeRanks=new HashMap<>();
@@ -22,7 +24,8 @@ public final class VladLM2 {
     public VladLM2(Context context)throws IOException{
         try(DataInputStream in=new DataInputStream(new BufferedInputStream(context.getAssets().open("vladlm2.bin")))){
             byte[] magic=new byte[4];in.readFully(magic);
-            if(!"VLM2".equals(new String(magic,StandardCharsets.US_ASCII)))throw new IOException("VLM2 magic mismatch");
+            boolean quant="VLM3".equals(new String(magic,StandardCharsets.US_ASCII));
+            if(!quant&&!"VLM2".equals(new String(magic,StandardCharsets.US_ASCII)))throw new IOException("VLM2 magic mismatch");
             vocab=readInt(in);width=readInt(in);heads=readInt(in);layers=readInt(in);length=readInt(in);
             if(vocab<256||vocab>8192||width<1||width>512||heads<1||width%heads!=0||layers<1||layers>12||length<1||length>1024)throw new IOException("unsupported model config");
             int m=readInt(in);if(m!=vocab-256)throw new IOException("BPE merge count mismatch");
@@ -42,6 +45,9 @@ public final class VladLM2 {
                 long size=1;int[] shape=new int[rank];
                 for(int j=0;j<rank;j++){shape[j]=readInt(in);if(shape[j]<1)throw new IOException("invalid tensor shape");size*=shape[j];}
                 if(size>30000000)throw new IOException("tensor too large");
+                int kind=quant?in.readUnsignedByte():0;
+                if(kind==1){float scale=Float.intBitsToFloat(readInt(in));if(!Float.isFinite(scale)||scale<=0||rank!=2)throw new IOException("invalid quantization");byte[] a=new byte[(int)size];in.readFully(a);qw.put(name,a);scales.put(name,scale);continue;}
+                if(kind!=0)throw new IOException("invalid tensor encoding");
                 float[] a=new float[(int)size];
                 for(int j=0;j<a.length;j++)a[j]=Float.intBitsToFloat(readInt(in));
                 w.put(name,a);
@@ -53,8 +59,9 @@ public final class VladLM2 {
     public int contextLength(){return length;}
     private float[] weight(String key){float[] a=w.get(key);if(a==null)throw new IllegalStateException("missing "+key);return a;}
     private float[] linear(float[] x,String key,int out){
-        float[] m=weight(key+".weight"),b=w.get(key+".bias"),y=new float[out];
-        for(int i=0;i<out;i++){float s=b==null?0:b[i];int off=i*x.length;for(int j=0;j<x.length;j++)s+=m[off+j]*x[j];y[i]=s;}return y;
+        String name=key+".weight";byte[] q=qw.get(name);float scale=q==null?1f:scales.get(name);
+        float[] m=q==null?weight(name):null,b=w.get(key+".bias"),y=new float[out];
+        for(int i=0;i<out;i++){float s=b==null?0:b[i];int off=i*x.length;if(q!=null){float dot=0;for(int j=0;j<x.length;j++)dot+=q[off+j]*x[j];s+=dot*scale;}else for(int j=0;j<x.length;j++)s+=m[off+j]*x[j];y[i]=s;}return y;
     }
     private float[] norm(float[] x,String key){
         float[] g=weight(key+".scale"),y=new float[x.length];float meanSquare=0;
@@ -65,8 +72,9 @@ public final class VladLM2 {
     private static void add(float[] x,float[] y){for(int i=0;i<x.length;i++)x[i]+=y[i];}
     private float[] forward(List<Integer> ids){
         int t=Math.min(ids.size(),length),start=ids.size()-t,dim=width/heads;
-        float[][] x=new float[t][width];float[] emb=weight("embed.weight"),pos=weight("pos.weight");
-        for(int i=0;i<t;i++)for(int j=0;j<width;j++)x[i][j]=emb[ids.get(start+i)*width+j]+pos[i*width+j];
+        float[][] x=new float[t][width];float[] emb=w.get("embed.weight"),pos=w.get("pos.weight");
+        byte[] qe=qw.get("embed.weight"),qp=qw.get("pos.weight");float se=qe==null?1f:scales.get("embed.weight"),sp=qp==null?1f:scales.get("pos.weight");
+        for(int i=0;i<t;i++)for(int j=0;j<width;j++){int e=ids.get(start+i)*width+j,p=i*width+j;x[i][j]=(qe==null?emb[e]:qe[e]*se)+(qp==null?pos[p]:qp[p]*sp);}
         for(int l=0;l<layers;l++){
             String p="blocks."+l+".";float[][] qkv=new float[t][];
             for(int i=0;i<t;i++)qkv[i]=linear(norm(x[i],p+"norm1"),p+"qkv",3*width);
