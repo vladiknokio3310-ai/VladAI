@@ -242,7 +242,7 @@ public class MainActivity extends Activity {
 
  void teamMenu(){
   new android.app.AlertDialog.Builder(this).setTitle("Команда ИИ")
-   .setItems(new String[]{"Запустить задачу","Настроить участников"},(d,w)->{if(w==0)startTeam();else configureTeam();}).show();
+   .setItems(new String[]{"Запустить задачу","Настроить участников","Команда разработчиков"},(d,w)->{if(w==0)startTeam();else if(w==1)configureTeam();else startDevelopment();}).show();
  }
  void configureTeam(){
   String[] choices={"Единый сервер VladAI (один раз)","Локальные ключи провайдеров"};
@@ -274,6 +274,19 @@ public class MainActivity extends Activity {
   new android.app.AlertDialog.Builder(this).setTitle(TeamAI.NAMES[i]).setMessage("Ключ хранится в данных приложения. Пустой ключ отключает участника. Для «Астра» и «Другой» нужен OpenAI-совместимый API.").setView(fields)
    .setNegativeButton("Отмена",null).setPositiveButton("Сохранить",(d,w)->{
     team.save(i,url.getText().toString(),model.getText().toString(),key.getText().toString());configureTeam();
+   }).show();
+ }
+ void startDevelopment(){
+  String task=input.getText().toString().trim();if(task.isEmpty()){input.setError("Введи задачу для разработки");return;}
+  boolean[] selected=new boolean[TeamAI.NAMES.length];StringBuilder names=new StringBuilder();int count=0;
+  for(int i=0;i<selected.length;i++)if(!team.key(i).isEmpty()&&team.endpoint(i).startsWith("https://")&&!team.model(i).isEmpty()){selected[i]=true;count++;names.append(TeamAI.NAMES[i]).append(", ");}
+  if(count<2){new android.app.AlertDialog.Builder(this).setMessage("Для команды разработчиков нужны минимум два настроенных API.").setPositiveButton("Настроить",(d,w)->configureTeam()).setNegativeButton("Отмена",null).show();return;}
+  new android.app.AlertDialog.Builder(this).setTitle("Команда разработчиков")
+   .setMessage("Задача будет отправлена: "+names+". Участники предложат изменения и проверят друг друга. До двух запросов на участника и один итоговый запрос. Возможна плата. Это план и код для проверки, не автоматическая запись в GitHub.")
+   .setNegativeButton("Отмена",null).setPositiveButton("Запустить",(d,w)->{
+    input.setText("");append("Ты: "+task+"\nVladAI: Команда разработчиков работает…");
+    new Thread(()->{String result;try{result=team.develop(task,selected);}catch(Exception e){result="Ошибка: "+e.getMessage();}
+     final String a=result;runOnUiThread(()->append("VladAI: "+a));}).start();
    }).show();
  }
  void startTeam(){
