@@ -16,6 +16,12 @@ def main():
     ck=torch.load(a.checkpoint,map_location="cpu",weights_only=True)
     tok=ByteBPE.load(a.tokenizer);cfg=ck["config"]
     if tok.vocab_size!=cfg["vocab"]:raise ValueError("tokenizer/model vocabulary mismatch")
+    import hashlib
+    fingerprint=hashlib.sha256(Path(a.tokenizer).read_bytes()).hexdigest()
+    if ck.get("tokenizer_sha256")!=fingerprint:
+        raise ValueError("Missing or mismatched tokenizer fingerprint; refusing export")
+    if cfg["width"]>512 or cfg["layers"]>12 or cfg["length"]>1024 or cfg["vocab"]>8192:
+        raise ValueError("Model exceeds Android VLM2 runtime limits")
     state=ck["state"]
     out=Path(a.out);out.parent.mkdir(parents=True,exist_ok=True)
     with out.open("wb") as f:
