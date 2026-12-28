@@ -35,6 +35,7 @@ class PipelineSmokeTest(unittest.TestCase):
                 "--out", d / "vladlm2.bin")
             self.assertTrue((d / "quality.json").exists())
             self.assertEqual((d / "vladlm2.bin").read_bytes()[:4], b"VLM6")
+            run("model/v6/verify_export.py", "--checkpoint", ck, "--tokenizer", tok, "--binary", d / "vladlm2.bin")
             self.assertGreater((d / "vladlm2.bin").stat().st_size, 64)
 
 if __name__ == "__main__":
