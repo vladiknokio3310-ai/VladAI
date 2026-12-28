@@ -54,7 +54,7 @@ public final class VladLM2 {
                 int kind=quant?in.readUnsignedByte():0;
                 if(kind==4&&six){
                     if(rank!=2||!name.startsWith("blocks."))throw new IOException("invalid sparse tensor");
-                    float scale=Float.intBitsToFloat(readInt(in));if(!Float.isFinite(scale)||scale<=0)throw new IOException("invalid sparse scale");
+                    float scale=Float.intBitsToFloat(readInt(in));if(!Float.isFinite(scale)||scale<0)throw new IOException("invalid sparse scale");
                     float[] residual=new float[shape[0]];
                     for(int j=0;j<residual.length;j++){residual[j]=Float.intBitsToFloat(readInt(in));if(!Float.isFinite(residual[j]))throw new IOException("invalid residual");}
                     byte[] codes=new byte[(int)((size+63)/64)];in.readFully(codes);
