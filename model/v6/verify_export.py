@@ -5,6 +5,8 @@ import math
 import struct
 from pathlib import Path
 import torch
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'v2'))
 from tokenizer import ByteBPE
 
 def read_i(f):
