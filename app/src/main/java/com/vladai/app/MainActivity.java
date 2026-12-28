@@ -306,7 +306,7 @@ public class MainActivity extends Activity {
    .setNegativeButton("Отмена",null).setPositiveButton("Запустить",(d,w)->{
     input.setText("");append("Ты: "+task+"\nVladAI: Команда разработчиков работает…");
     new Thread(()->{String result;try{result=team.develop(task,selected);}catch(Exception e){result="Ошибка: "+e.getMessage();}
-     final String a=result;runOnUiThread(()->append("VladAI: "+a));}).start();
+     final String a=result;runOnUiThread(()->{append("VladAI: "+a);offerBridge(task,a);});}).start();
    }).show();
  }
  void startTeam(){
@@ -319,7 +319,19 @@ public class MainActivity extends Activity {
    .setNegativeButton("Отмена",null).setPositiveButton("Запустить",(d,w)->{
     input.setText("");append("Ты: "+task+"\nVladAI: Команда работает…");
     new Thread(()->{String result;try{result=team.run(task,selected);}catch(Exception e){result="Ошибка: "+e.getMessage();}
-     final boolean saved=distillation.add(task,result);final int total=distillation.count();final String a=result;runOnUiThread(()->append("VladAI: "+a+(saved?"\n\nКандидат для обучения сохранён. Всего примеров: "+total:"\n\nИтог не сохранён: недостаточно данных или нет общего ответа.")));}).start();
+     final boolean saved=distillation.add(task,result);final int total=distillation.count();final String a=result;runOnUiThread(()->{append("VladAI: "+a+(saved?"\n\nКандидат для обучения сохранён. Всего примеров: "+total:"\n\nИтог не сохранён: недостаточно данных или нет общего ответа."));offerBridge(task,a);});}).start();
    }).show();
  }
+ // Explicit, user-mediated handoff. No direct connection to ChatGPT.
+ void offerBridge(String task,String result){
+  if(isFinishing()||isDestroyed())return;
+  new android.app.AlertDialog.Builder(this).setTitle("Передать в ChatGPT")
+   .setMessage("Скопировать задачу и ответы команды? Вставь их в чат ChatGPT вручную. Не передавай секреты.")
+   .setNegativeButton("Закрыть",null)
+   .setPositiveButton("Копировать",(d,w)->{
+    android.content.ClipboardManager cb=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
+    if(cb!=null){cb.setPrimaryClip(android.content.ClipData.newPlainText("Ответы команды", "Задача: "+task+"\n\nОтветы команды:\n"+result+"\n\nПроверь ответы и предложи итог."));Toast.makeText(this,"Скопировано для ChatGPT",Toast.LENGTH_SHORT).show();}
+   }).show();
+ }
+
 }
