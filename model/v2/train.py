@@ -82,9 +82,9 @@ def main():
     p.add_argument("--vocab-size",type=int,default=2048);p.add_argument("--dropout",type=float,default=.1)
     p.add_argument("--accumulation",type=int,default=1)
     p.add_argument("--precision",choices=["auto","fp32","fp16","bf16"],default="auto")
-    p.add_argument("--lr",type=float,default=3e-4);p.add_argument("--seed",type=int,default=42);p.add_argument("--resume",action="store_true")
+    p.add_argument("--lr",type=float,default=3e-4);p.add_argument("--seed",type=int,default=42);p.add_argument("--resume",action="store_true")\n    p.add_argument("--save-every",type=int,default=1000,help="validate and checkpoint every N steps")
     a=p.parse_args()
-    if min(a.steps,a.width,a.heads,a.layers,a.length,a.batch,a.vocab_size,a.accumulation)<1: p.error("all dimensions must be positive")
+    if min(a.steps,a.width,a.heads,a.layers,a.length,a.batch,a.vocab_size,a.accumulation,a.save_every)<1: p.error("all dimensions and save-every must be positive")
     random.seed(a.seed);torch.manual_seed(a.seed)
     train_text=Path(a.train).read_text(encoding="utf-8")
     # Never retrain a tokenizer when resuming: token IDs must retain their meaning.
@@ -157,7 +157,7 @@ def main():
         scaler.unscale_(optimizer)
         torch.nn.utils.clip_grad_norm_(model.parameters(),1.0)
         scaler.step(optimizer);scaler.update()
-        if step%1000==0 or step==a.steps:
+        if step%a.save_every==0 or step==a.steps:
             if device=="cuda": torch.cuda.synchronize()
             elapsed=max(time.perf_counter()-window_start,1e-9)
             tokens_per_sec=(step-window_step)*a.batch*a.length*a.accumulation/elapsed
