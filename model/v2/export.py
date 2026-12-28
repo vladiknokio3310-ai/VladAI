@@ -13,6 +13,7 @@ def main():
     p.add_argument("--tokenizer",default="model/v2/tokenizer.json")
     p.add_argument("--int8",action="store_true",help="Quantize 2D weights to symmetric int8 per tensor")
     p.add_argument("--int4",action="store_true")
+    p.add_argument("--mixed1",action="store_true",help="Binary transformer matrices; int8 embeddings and output")
     p.add_argument("--out",default="app/src/main/assets/vladlm2.bin")
     a=p.parse_args()
     ck=torch.load(a.checkpoint,map_location="cpu",weights_only=True)
@@ -27,7 +28,7 @@ def main():
     state=ck["state"]
     out=Path(a.out);out.parent.mkdir(parents=True,exist_ok=True)
     with out.open("wb") as f:
-        f.write(b"VLM4" if a.int4 else b"VLM3" if a.int8 else b"VLM2")
+        f.write(b"VLM5" if a.mixed1 else b"VLM4" if a.int4 else b"VLM3" if a.int8 else b"VLM2")
         for key in ("vocab","width","heads","layers","length"):i32(f,cfg[key])
         i32(f,len(tok.merges))
         for x,y in tok.merges:i32(f,x);i32(f,y)
@@ -36,7 +37,20 @@ def main():
         for name,t in tensors:
             string(f,name);i32(f,t.ndim)
             for d in t.shape:i32(f,d)
-            if a.int4:
+            if a.mixed1:
+                import numpy as np
+                arr=t.numpy()
+                if t.ndim==2 and name.startswith("blocks."):
+                    scale=max(float(np.mean(np.abs(arr))),1e-12)
+                    bits=np.packbits((arr.reshape(-1)>=0).astype(np.uint8),bitorder="little")
+                    f.write(bytes([3]));f.write(struct.pack("<f",scale));f.write(bits.tobytes())
+                elif t.ndim==2:
+                    scale=max(float(np.max(np.abs(arr)))/127.0,1e-12)
+                    f.write(bytes([1]));f.write(struct.pack("<f",scale))
+                    f.write(np.clip(np.rint(arr/scale),-127,127).astype("i1").tobytes())
+                else:
+                    f.write(bytes([0]));f.write(arr.astype("<f4",copy=False).tobytes(order="C"))
+            elif a.int4:
                 import numpy as np
                 arr=t.numpy()
                 if t.ndim==2:
