@@ -60,12 +60,16 @@ public class TeamAI {
   }finally{c.disconnect();}
  }
  public boolean hasConfiguredProvider(){
+  if(hasGateway())return true;
   int[] order={2,7,0,1,4,3,6,5};
   for(int i:order)if(!key(i).isEmpty()&&endpoint(i).startsWith("https://")&&!model(i).isEmpty())return true;
   return false;
  }
  private boolean hasAnyDirectKey(){for(int i=0;i<NAMES.length;i++)if(!key(i).isEmpty())return true;return false;}
  public String askBest(String prompt)throws Exception{
+  if(hasGateway()){
+   try{String a=askGateway(prompt);if(a!=null&&!a.trim().isEmpty())return a;}catch(Exception e){if(!hasAnyDirectKey())throw e;}
+  }
   int[] order={2,7,0,1,4,3,6,5};
   Exception last=null;StringBuilder errors=new StringBuilder();int attempted=0;
   for(int i:order){
