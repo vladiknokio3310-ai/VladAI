@@ -3,15 +3,6 @@ concurrency:
   group: vladai-v2-${{ github.ref }}
   cancel-in-progress: true
 on:
-  push:
-    paths:
-      - 'model/v2/**'
-      - 'model/v6/**'
-      - 'app/src/main/java/com/vladai/app/VladLM2.java'
-      - 'app/src/main/java/com/vladai/app/MainActivity.java'
-      - '.github/workflows/train-v2.yml'
-  schedule:
-    - cron: '17 2 * * *'
   workflow_dispatch:
     inputs:
       steps:
