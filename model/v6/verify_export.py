@@ -55,12 +55,15 @@ def main():
             name=read_s(f); rank=read_i(f)
             if name not in state or name in seen: raise ValueError("unknown or duplicate tensor: "+name)
             seen.add(name)
+            if rank not in (1, 2): raise ValueError("unsupported tensor rank")
             shape=tuple(read_i(f) for _ in range(rank))
             t=state[name].detach().cpu()
             if shape!=tuple(t.shape): raise ValueError("shape mismatch: "+name)
             size=t.numel(); kind=f.read(1)
             if len(kind)!=1: raise ValueError("missing tensor encoding")
             kind=kind[0]
+            expected_kind=4 if rank==2 and name.startswith("blocks.") else 1 if rank==2 else 0
+            if kind!=expected_kind: raise ValueError(f"unexpected encoding {kind} for {name}; expected {expected_kind}")
             if kind==4:
                 if rank!=2 or not name.startswith("blocks."): raise ValueError("invalid sparse tensor: "+name)
                 scale=read_f(f)
@@ -69,8 +72,6 @@ def main():
                 nbytes=(size+63)//64
                 codes=f.read(nbytes)
                 if len(codes)!=nbytes: raise ValueError("truncated sparse codes")
-                for code in codes:
-                    if (code&63)>=64: raise ValueError("invalid sparse index")
             elif kind==1:
                 if rank!=2: raise ValueError("int8 encoding requires matrix")
                 if read_f(f)<=0: raise ValueError("invalid int8 scale")
