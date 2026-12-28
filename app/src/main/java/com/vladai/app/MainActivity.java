@@ -46,7 +46,7 @@ public class MainActivity extends Activity {
  team=new TeamAI(getSharedPreferences("team",0));distillation=new DistillationMemory(getApplicationContext());teamButton.setOnClickListener(v->teamMenu());
  learn.setOnClickListener(v->autoMenu());
  menuHeader.setOnClickListener(v->showMenu(research,teamButton,learn,send));
- autoStart();
+ // Offline mode: do not start external teacher cycles automatically.
  // Experimental language models are loaded only on explicit request to save RAM.
  send.setOnClickListener(v->sendMessage(send));
  input.setOnEditorActionListener((v,actionId,event)->{
