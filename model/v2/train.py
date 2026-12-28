@@ -1,5 +1,5 @@
 """Train a small decoder-only instruction model from scratch using byte-level BPE."""
-import argparse,json,math,random
+import argparse,json,math,random,time
 from pathlib import Path
 import torch
 from torch import nn
@@ -80,6 +80,7 @@ def main():
     p.add_argument("--heads",type=int,default=6);p.add_argument("--layers",type=int,default=6)
     p.add_argument("--length",type=int,default=256);p.add_argument("--batch",type=int,default=16)
     p.add_argument("--vocab-size",type=int,default=2048);p.add_argument("--dropout",type=float,default=.1)
+    p.add_argument("--precision",choices=["auto","fp32","fp16","bf16"],default="auto")
     p.add_argument("--lr",type=float,default=3e-4);p.add_argument("--seed",type=int,default=42);p.add_argument("--resume",action="store_true")
     a=p.parse_args()
     if min(a.steps,a.width,a.heads,a.layers,a.length,a.batch,a.vocab_size)<1: p.error("all dimensions must be positive")
@@ -120,28 +121,42 @@ def main():
         model.load_state_dict(previous["state"]);optimizer.load_state_dict(previous["optimizer"])
         start_step=int(previous["step"]);best=float(previous.get("best_val",float("inf")))
         print("Resuming from step",start_step,"best validation",best,flush=True)
-    scaler=torch.amp.GradScaler("cuda",enabled=device=="cuda")
+    # Prefer BF16 on supported CUDA hardware; CPU remains FP32.
+    precision=a.precision
+    if precision=="auto":
+        precision=("bf16" if torch.cuda.is_bf16_supported() else "fp16") if device=="cuda" else "fp32"
+    if device!="cuda" and precision!="fp32":
+        raise SystemExit("FP16/BF16 training requires CUDA; use --precision fp32")
+    if precision=="bf16" and not torch.cuda.is_bf16_supported():
+        raise SystemExit("This GPU does not support BF16; use --precision fp16")
+    amp_dtype=torch.bfloat16 if precision=="bf16" else torch.float16
+    scaler=torch.amp.GradScaler("cuda",enabled=device=="cuda" and precision=="fp16")
     total=sum(x.numel() for x in model.parameters())
-    print(json.dumps({"device":device,"parameters":total,"vocab":tok.vocab_size,"train_tokens":len(train),"valid_tokens":len(valid)}),flush=True)
+    print(json.dumps({"device":device,"precision":precision,"parameters":total,"vocab":tok.vocab_size,"train_tokens":len(train),"valid_tokens":len(valid)}),flush=True)
     metrics=out.with_suffix(".metrics.jsonl")
     if start_step>=a.steps:
         print("Checkpoint already reached target; nothing to train",flush=True)
         return
     stale=0
     patience=5
+    if device=="cuda": torch.cuda.synchronize()
+    window_start=time.perf_counter(); window_step=start_step
     for step in range(start_step+1,a.steps+1):
         x,y=batches(train,a.length,a.batch,device)
         lr=a.lr*min(step/200,1.0)*0.5*(1+math.cos(math.pi*step/a.steps))
         for group in optimizer.param_groups:group["lr"]=lr
         optimizer.zero_grad(set_to_none=True)
-        with torch.autocast(device_type="cuda",dtype=torch.float16,enabled=device=="cuda"):
+        with torch.autocast(device_type="cuda",dtype=amp_dtype,enabled=device=="cuda" and precision!="fp32"):
             loss=F.cross_entropy(model(x).reshape(-1,tok.vocab_size),y.reshape(-1))
         scaler.scale(loss).backward();scaler.unscale_(optimizer)
         torch.nn.utils.clip_grad_norm_(model.parameters(),1.0)
         scaler.step(optimizer);scaler.update()
         if step%1000==0 or step==a.steps:
+            if device=="cuda": torch.cuda.synchronize()
+            elapsed=max(time.perf_counter()-window_start,1e-9)
+            tokens_per_sec=(step-window_step)*a.batch*a.length/elapsed
             val=evaluate(model,valid,a.length,a.batch,device)
-            row={"step":step,"train_loss":float(loss.item()),"val_loss":val,"perplexity":math.exp(min(val,20)),"lr":lr,"best":val<best}
+            row={"tokens_per_sec":round(tokens_per_sec,1),"precision":precision,"step":step,"train_loss":float(loss.item()),"val_loss":val,"perplexity":math.exp(min(val,20)),"lr":lr,"best":val<best}
             if val<best-0.01:
                 stale=0
             else:
@@ -152,6 +167,8 @@ def main():
             torch.save({"config":cfg,"state":model.state_dict(),"optimizer":optimizer.state_dict(),"step":step,"best_val":best,"tokenizer_sha256":digest},last_path)
             with metrics.open("a",encoding="utf-8") as f:f.write(json.dumps(row)+"\n")
             print(json.dumps(row),flush=True)
+            if device=="cuda": torch.cuda.synchronize()
+            window_start=time.perf_counter(); window_step=step
             if stale>=patience:
                 print("Early stopping: validation loss has not improved",flush=True)
                 break
