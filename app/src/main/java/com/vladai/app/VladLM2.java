@@ -77,6 +77,7 @@ public final class VladLM2 {
     }
     private static void add(float[] x,float[] y){for(int i=0;i<x.length;i++)x[i]+=y[i];}
     private float[] forward(List<Integer> ids){
+        if(ids.isEmpty())throw new IllegalArgumentException("empty context");
         int t=Math.min(ids.size(),length),start=ids.size()-t,dim=width/heads;
         float[][] x=new float[t][width];float[] emb=w.get("embed.weight"),pos=w.get("pos.weight");
         byte[] qe=qw.get("embed.weight"),qp=qw.get("pos.weight");float se=qe==null?1f:scales.get("embed.weight"),sp=qp==null?1f:scales.get("pos.weight");
@@ -117,7 +118,8 @@ public final class VladLM2 {
         return new String(out.toByteArray(),StandardCharsets.UTF_8);
     }
     public String generate(String prompt,int maxNewTokens,float temperature,int topK){
-        List<Integer> ids=encode(prompt);int initial=ids.size();Random random=new Random();
+        if(prompt==null)prompt="";
+        List<Integer> ids=encode(prompt);if(ids.isEmpty())ids.add(32);Random random=new Random();
         String text="";
         for(int step=0;step<Math.min(maxNewTokens,256);step++){
             float[] logits=forward(ids);float max=-Float.MAX_VALUE;
@@ -126,7 +128,7 @@ public final class VladLM2 {
             double[] probs=new double[vocab];double sum=0;
             for(int i=0;i<vocab;i++)if(logits[i]>=cutoff&&Float.isFinite(logits[i])){probs[i]=Math.exp((logits[i]-max)/Math.max(.05f,temperature));sum+=probs[i];}
             if(!(sum>0))break;double pick=random.nextDouble()*sum;int next=vocab-1;
-            for(int i=0;i<vocab;i++){pick-=probs[i];if(pick<=0){next=i;break;}}
+            for(int i=0;i<vocab;i++){pick-=probs[i];if(probs[i]>0&&pick<=0){next=i;break;}}
             ids.add(next);String decoded=decode(ids);text=decoded.startsWith(prompt)?decoded.substring(prompt.length()):decoded;
             if(text.contains("<|end|>")){text=text.substring(0,text.indexOf("<|end|>"));break;}
         }
