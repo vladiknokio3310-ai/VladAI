@@ -55,7 +55,7 @@ jobs:
           if [ "$GITHUB_EVENT_NAME" = "schedule" ]; then
             TARGET_STEPS=5000
           else
-            TARGET_STEPS="${REQUESTED_STEPS:-10000}"
+            TARGET_STEPS="${REQUESTED_STEPS:-5000}"
           fi
           echo "Autonomous VLM6 QAT training target: ${TARGET_STEPS} total steps"
           RESUME_ARGS=()
