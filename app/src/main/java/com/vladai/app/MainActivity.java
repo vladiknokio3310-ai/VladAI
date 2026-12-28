@@ -164,10 +164,10 @@ public class MainActivity extends Activity {
     result=model.generate("Ты: "+q+"\nVladAI:",120,0.75f,40);
     if(result==null||result.trim().isEmpty())result="Модель не смогла сгенерировать ответ. Проверь качество обученных весов.";
    }catch(Exception e){
-    result="Локальная VLM6-модель недоступна: "+e.getMessage()+". Нужна APK-сборка с assets/vladlm2.bin.";
+    result="Локальная модель недоступна: "+e.getMessage()+". Нужна APK-сборка с assets/vladlm2.bin.";
    }
    final String answer=result;
-   runOnUiThread(()->append("VladAI (локальная VLM6): "+answer));
+   runOnUiThread(()->append("VladAI (локальная модель): "+answer));
   }).start();
  }
  void showMenu(Button research,Button teamButton,Button learn,Button send){
