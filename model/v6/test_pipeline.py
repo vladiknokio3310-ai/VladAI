@@ -26,7 +26,7 @@ class PipelineSmokeTest(unittest.TestCase):
                 "--out", ck, "--tokenizer", tok, "--steps", "2",
                 "--width", "16", "--heads", "4", "--layers", "1",
                 "--length", "8", "--batch", "2", "--vocab-size", "256",
-                "--dropout", "0", "--precision", "fp32")
+                "--dropout", "0", "--precision", "fp32", "--save-every", "1")
             self.assertTrue(ck.exists())
             run("model/v6/compare_quality.py", "--checkpoint", ck,
                 "--tokenizer", tok, "--valid", valid, "--rounds", "1",
