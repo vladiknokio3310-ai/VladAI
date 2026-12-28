@@ -93,6 +93,21 @@ public class MainActivity extends Activity {
  @Override
  protected void onActivityResult(int requestCode,int resultCode,android.content.Intent data){
   super.onActivityResult(requestCode,resultCode,data);
+  if(requestCode==78){
+   if(resultCode!=RESULT_OK||data==null||data.getData()==null)return;
+   try(java.io.InputStream in=getContentResolver().openInputStream(data.getData())){
+    if(in==null)throw new java.io.IOException("Файл недоступен");
+    java.io.ByteArrayOutputStream buf=new java.io.ByteArrayOutputStream();
+    byte[] block=new byte[4096];int n;
+    while((n=in.read(block))!=-1){if(buf.size()+n>24000)throw new java.io.IOException("Файл больше 24 КБ");buf.write(block,0,n);}
+    String source=new String(buf.toByteArray(),java.nio.charset.StandardCharsets.UTF_8);
+    if(source.trim().isEmpty())throw new java.io.IOException("Пустой файл");
+    input.setText(input.getText().toString()+"\\n\\nИсходник для анализа:\\n"+source);
+    input.setSelection(input.length());
+    Toast.makeText(this,"Исходник добавлен в задачу",Toast.LENGTH_SHORT).show();
+   }catch(Exception e){Toast.makeText(this,"Ошибка чтения: "+e.getMessage(),Toast.LENGTH_LONG).show();}
+   return;
+  }
   if(requestCode!=77||resultCode!=RESULT_OK||data==null||data.getData()==null)return;
   try(java.io.OutputStream out=getContentResolver().openOutputStream(data.getData(),"wt")){
    if(out==null)throw new java.io.IOException("Не удалось открыть файл");
@@ -242,7 +257,7 @@ public class MainActivity extends Activity {
 
  void teamMenu(){
   new android.app.AlertDialog.Builder(this).setTitle("Команда ИИ")
-   .setItems(new String[]{"Запустить задачу","Настроить участников","Команда разработчиков"},(d,w)->{if(w==0)startTeam();else if(w==1)configureTeam();else startDevelopment();}).show();
+   .setItems(new String[]{"Запустить задачу","Настроить участников","Команда разработчиков","Добавить исходник в задачу"},(d,w)->{if(w==0)startTeam();else if(w==1)configureTeam();else if(w==2)startDevelopment();else pickSource();}).show();
  }
  void configureTeam(){
   String[] choices={"Единый сервер VladAI (один раз)","Локальные ключи провайдеров"};
@@ -275,6 +290,11 @@ public class MainActivity extends Activity {
    .setNegativeButton("Отмена",null).setPositiveButton("Сохранить",(d,w)->{
     team.save(i,url.getText().toString(),model.getText().toString(),key.getText().toString());configureTeam();
    }).show();
+ }
+ void pickSource(){
+  android.content.Intent i=new android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT);
+  i.addCategory(android.content.Intent.CATEGORY_OPENABLE);i.setType("*/*");
+  try{startActivityForResult(i,78);}catch(Exception e){Toast.makeText(this,"Не удалось открыть файлы",Toast.LENGTH_SHORT).show();}
  }
  void startDevelopment(){
   String task=input.getText().toString().trim();if(task.isEmpty()){input.setError("Введи задачу для разработки");return;}
