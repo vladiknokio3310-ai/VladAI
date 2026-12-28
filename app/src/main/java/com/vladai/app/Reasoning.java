@@ -51,6 +51,24 @@ public final class Reasoning {
   if(social.matches("(спасибо|благодарю|спасибо большое)"))return "Пожалуйста! Обращайся.";
   if(social.matches("(пока|до свидания)"))return "Пока! Увидимся.";
   if(social.matches("(кто ты|как тебя зовут|ты кто)"))return "Я VladAI — твой экспериментальный локальный ИИ-помощник.";
+  if(social.equals("как дела")||social.equals("как ты"))return "Всё хорошо! Чем могу помочь?";
+  if(social.matches("(что ты умеешь|чем можешь помочь|твои возможности)"))return "Я VladAI. Могу отвечать на простые вопросы, искать научные материалы и использовать подключённые ИИ через API.";
+  if(social.matches("(сколько будет |посчитай |реши )?[0-9]+\\s*[+*×/÷-]\\s*[0-9]+[=? ]*")){
+   try{
+    String expr=social.replaceFirst("^(сколько будет |посчитай |реши )","").replaceAll("[=? ]+$","").replaceAll("\\s+","");
+    java.util.regex.Matcher m=java.util.regex.Pattern.compile("([0-9]+)([+*×/÷-])([0-9]+)").matcher(expr);
+    if(m.matches()){
+     java.math.BigDecimal a=new java.math.BigDecimal(m.group(1)),b=new java.math.BigDecimal(m.group(3)),v;
+     switch(m.group(2)){
+      case "+":v=a.add(b);break;
+      case "-":v=a.subtract(b);break;
+      case "*":case "×":v=a.multiply(b);break;
+      default:if(b.signum()==0)return "На ноль делить нельзя.";v=a.divide(b,java.math.MathContext.DECIMAL64);
+     }
+     return expr+" = "+v.stripTrailingZeros().toPlainString();
+    }
+   }catch(ArithmeticException ignored){}
+  }
   String result=knowledge.search(question);
   if(result==null)result=facts.get(question);
   if(result==null)result=answers.match(question);
