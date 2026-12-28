@@ -79,7 +79,7 @@ public class MainActivity extends Activity {
      try{
       VladLM2 model=languageModelV2;
       if(model==null){model=new VladLM2(getApplicationContext());languageModelV2=model;}
-      String generated=model.generate("Ты: "+question+"\\nVladAI:",120,0.7f,40);
+      String generated=model.generate("Ты: "+question+"\nVladAI:",120,0.7f,40);
       if(generated!=null&&!generated.trim().isEmpty())answer="Локальная модель (экспериментально): "+generated.trim();
      }catch(Exception unavailable){
       if(answer==null)answer="Локальная модель недоступна: нужны веса.";
