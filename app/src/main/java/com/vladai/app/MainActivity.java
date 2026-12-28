@@ -47,7 +47,7 @@ public class MainActivity extends Activity {
  learn.setOnClickListener(v->autoMenu());
  menuHeader.setOnClickListener(v->showMenu(research,teamButton,learn,send));
  autoStart();
- loadLanguageModel();
+ // Experimental language models are loaded only on explicit request to save RAM.
  send.setOnClickListener(v->sendMessage(send));
  input.setOnEditorActionListener((v,actionId,event)->{
   boolean enter=event!=null&&event.getKeyCode()==android.view.KeyEvent.KEYCODE_ENTER&&event.getAction()==android.view.KeyEvent.ACTION_DOWN;
@@ -74,12 +74,6 @@ public class MainActivity extends Activity {
      if(answer==null)answer=learned.find(question);
      if(answer==null)answer=concepts.find(question);
      if(answer==null)answer=knowledge.search(question);
-     if(answer==null&&languageModelV2!=null){
-      answer=languageModelV2.generate(dialogue.recentContext()+"Пользователь: "+question+"\nАссистент:",160,0.72f,40);
-     }
-     if(answer==null&&languageModel!=null){
-      answer=languageModel.generate("Вопрос: "+question+"\nОтвет:",120,0.72f,40);
-     }
      if(answer==null)answer=new Reasoning(learned,knowledge,facts,answers).respond(question);
      if(answer==null||answer.trim().isEmpty())answer="Чтобы отвечать на обычные просьбы — писать код, рассказы и разбирать задачи — подключи хотя бы один API-провайдер в настройках. Команды вводить не нужно.";
     }
