@@ -12,6 +12,7 @@ def main():
     p.add_argument("--checkpoint",default="model/v2/checkpoint.pt")
     p.add_argument("--tokenizer",default="model/v2/tokenizer.json")
     p.add_argument("--int8",action="store_true",help="Quantize 2D weights to symmetric int8 per tensor")
+    p.add_argument("--int4",action="store_true")
     p.add_argument("--out",default="app/src/main/assets/vladlm2.bin")
     a=p.parse_args()
     ck=torch.load(a.checkpoint,map_location="cpu",weights_only=True)
@@ -26,7 +27,7 @@ def main():
     state=ck["state"]
     out=Path(a.out);out.parent.mkdir(parents=True,exist_ok=True)
     with out.open("wb") as f:
-        f.write(b"VLM3" if a.int8 else b"VLM2")
+        f.write(b"VLM4" if a.int4 else b"VLM3" if a.int8 else b"VLM2")
         for key in ("vocab","width","heads","layers","length"):i32(f,cfg[key])
         i32(f,len(tok.merges))
         for x,y in tok.merges:i32(f,x);i32(f,y)
@@ -35,7 +36,18 @@ def main():
         for name,t in tensors:
             string(f,name);i32(f,t.ndim)
             for d in t.shape:i32(f,d)
-            if a.int8:
+            if a.int4:
+                import numpy as np
+                arr=t.numpy()
+                if t.ndim==2:
+                    scale=max(float(np.max(np.abs(arr)))/7.0,1e-12)
+                    q=(np.clip(np.rint(arr/scale),-7,7).astype(np.int8).reshape(-1)+8).astype(np.uint8)
+                    if len(q)%2:q=np.append(q,np.uint8(8))
+                    packed=q[0::2]|(q[1::2]<<4)
+                    f.write(bytes([2]));f.write(struct.pack("<f",scale));f.write(packed.tobytes())
+                else:
+                    f.write(bytes([0]));f.write(arr.astype("<f4",copy=False).tobytes(order="C"))
+            elif a.int8:
                 import numpy as np
                 arr=t.numpy()
                 if t.ndim==2:
