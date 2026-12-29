@@ -1,8 +1,5 @@
-name: Train VladAI model
+name: Deprecated legacy VladLM1 training (manual only)
 on:
-  push:
-    paths:
-      - 'model/**'
   workflow_dispatch:
     inputs:
       steps:

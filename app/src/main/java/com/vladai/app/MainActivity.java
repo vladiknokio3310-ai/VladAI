@@ -79,7 +79,7 @@ public class MainActivity extends Activity {
      try{
       VladLM2 model=languageModelV2;
       if(model==null){model=new VladLM2(getApplicationContext());languageModelV2=model;}
-      String generated=model.generate("Ты: "+question+"\\nVladAI:",120,0.7f,40);
+      String generated=model.generate("Ты: "+question+"\nVladAI:",120,0.7f,40);
       if(generated!=null&&!generated.trim().isEmpty())answer="Локальная модель (экспериментально): "+generated.trim();
      }catch(Exception unavailable){
       if(answer==null)answer="Локальная модель недоступна: нужны веса.";
@@ -155,12 +155,19 @@ public class MainActivity extends Activity {
  void localModel(){
   String q=input.getText().toString().trim();
   if(q.isEmpty()){input.setError("Сначала введи текст");return;}
-  input.setText("");append("Ты: "+q+"\nVladAI: Генерирую локально…");
+  input.setText("");append("Ты: "+q+"\nVladAI: Загружаю локальную нейросеть…");
   new Thread(()->{
    String result;
-   try{if(languageModelV2!=null)result=languageModelV2.generate("Ты: "+q+"\nVladAI:",120,0.75f,40);else{VladLM model=languageModel!=null?languageModel:new VladLM(getApplicationContext());result=model.generate(q,100,0.72f,40);}}
-   catch(Exception e){result="Модель недоступна: "+e.getMessage()+". Нужна сборка с весами.";}
-   final String a=result;runOnUiThread(()->append("VladAI (экспериментальная модель): "+a));
+   try{
+    VladLM2 model=languageModelV2;
+    if(model==null){model=new VladLM2(getApplicationContext());languageModelV2=model;}
+    result=model.generate("Ты: "+q+"\nVladAI:",120,0.75f,40);
+    if(result==null||result.trim().isEmpty())result="Модель не смогла сгенерировать ответ. Проверь качество обученных весов.";
+   }catch(Exception e){
+    result="Локальная модель недоступна: "+e.getMessage()+". Нужна APK-сборка с assets/vladlm2.bin.";
+   }
+   final String answer=result;
+   runOnUiThread(()->append("VladAI (локальная модель): "+answer));
   }).start();
  }
  void showMenu(Button research,Button teamButton,Button learn,Button send){

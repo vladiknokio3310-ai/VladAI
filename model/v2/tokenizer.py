@@ -1,5 +1,6 @@
 """Deterministic byte-level BPE tokenizer. IDs 0..255 are UTF-8 bytes."""
 import json
+import heapq
 from collections import Counter
 from pathlib import Path
 
@@ -39,18 +40,58 @@ class ByteBPE:
             words=merged
         return self
 
-    def encode(self,text):
-        ids=list(text.encode("utf-8"))
-        while len(ids)>1:
-            best=None; best_rank=None
-            for i in range(len(ids)-1):
-                rank=self.ranks.get((ids[i],ids[i+1]))
-                if rank is not None and (best_rank is None or rank<best_rank):
-                    best=i; best_rank=rank
-            if best is None: break
-            a,b=ids[best],ids[best+1]
-            ids[best:best+2]=[256+best_rank]
-        return ids
+    def encode(self, text):
+        """Encode with a min-heap so long lines avoid repeated full-list scans."""
+        values = list(text.encode("utf-8"))
+        size = len(values)
+        if size < 2:
+            return values
+
+        # A doubly-linked list stored in arrays supports O(1) merges.
+        previous = [i - 1 for i in range(size)]
+        following = [i + 1 for i in range(size)]
+        following[-1] = -1
+        active = [True] * size
+        heap = []
+
+        def offer(left):
+            if left < 0 or not active[left]:
+                return
+            right = following[left]
+            if right < 0:
+                return
+            rank = self.ranks.get((values[left], values[right]))
+            if rank is not None:
+                # Index breaks ties exactly like the original left-to-right scan.
+                heapq.heappush(heap, (rank, left, right))
+
+        for i in range(size - 1):
+            offer(i)
+
+        while heap:
+            rank, left, right = heapq.heappop(heap)
+            if (not active[left] or not active[right]
+                    or following[left] != right
+                    or self.ranks.get((values[left], values[right])) != rank):
+                continue
+
+            values[left] = 256 + rank
+            after = following[right]
+            following[left] = after
+            if after >= 0:
+                previous[after] = left
+            active[right] = False
+
+            offer(previous[left])
+            offer(left)
+
+        result = []
+        i = 0
+        while i >= 0:
+            if active[i]:
+                result.append(values[i])
+            i = following[i]
+        return result
 
     def decode(self,ids):
         return b"".join(self.tokens[i] for i in ids if 0<=i<len(self.tokens)).decode("utf-8",errors="replace")
