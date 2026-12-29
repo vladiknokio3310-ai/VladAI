@@ -46,7 +46,14 @@ jobs:
           REQUESTED_STEPS: ${{ inputs.steps }}
         run: |
           if [ "$GITHUB_EVENT_NAME" = "schedule" ]; then
-            TARGET_STEPS=1000
+            TARGET_STEPS=$(python - <<'PY'
+          from pathlib import Path
+          import torch
+          p = Path("model/v2/checkpoint.last.pt")
+          step = int(torch.load(p, map_location="cpu", weights_only=True)["step"]) if p.exists() else 0
+          print(step + 1000)
+          PY
+          )
           else
             TARGET_STEPS="${REQUESTED_STEPS:-5000}"
           fi
