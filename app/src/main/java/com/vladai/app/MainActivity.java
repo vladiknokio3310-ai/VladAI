@@ -67,7 +67,8 @@ public class MainActivity extends Activity {
    String answer=null;
    try{
     // Offline-first: ordinary chat never sends messages to external providers.
-    answer=LocalMath.solve(question);
+    answer=offlineTask(question);
+    if(answer==null)answer=LocalMath.solve(question);
     if(answer==null)answer=facts.get(question);
     if(answer==null)answer=answers.match(question);
     if(answer==null)answer=learned.find(question);
@@ -126,6 +127,24 @@ public class MainActivity extends Activity {
   }
  }
 
+ // Deterministic offline tasks: do not mistake a short follow-up for a new question.
+ String offlineTask(String question){
+  String q=question.toLowerCase(java.util.Locale.ROOT).replace('ё','е');
+  boolean calculator=q.contains("калькулятор")||q.contains("канкулятор")||q.contains("калькулятр");
+  if(!calculator && q.trim().matches("(питон|python|java|питоне|джава|на питоне|на python|на java|на джаве)")){
+   String[] lines=log.split("\\n");
+   for(int i=lines.length-1;i>=0;i--){
+    if(lines[i].startsWith("Ты: ")){
+     String previous=lines[i].substring(4).toLowerCase(java.util.Locale.ROOT);
+     calculator=previous.contains("калькулятор")||previous.contains("канкулятор");
+     break;
+    }
+   }
+  }
+  if(!calculator || !(q.contains("скрипт")||q.contains("сделай")||q.contains("напиши")||q.contains("код")||q.trim().matches("(калькулятор|канкулятор|калькулятр|питон|python|java|питоне|джава|на питоне|на python|на java|на джаве)")))return null;
+  if(q.contains("java")||q.contains("джава"))return "Калькулятор Java (Main.java):\\npublic class Main {\\n public static void main(String[] args) {\\n  java.util.Scanner s = new java.util.Scanner(System.in);\\n  double a=s.nextDouble(); String op=s.next(); double b=s.nextDouble();\\n  switch(op){case \"+\": System.out.println(a+b); break; case \"-\": System.out.println(a-b); break; case \"*\": System.out.println(a*b); break; case \"/\": System.out.println(b==0?\"Деление на ноль\":Double.toString(a/b)); break; default: System.out.println(\"Неизвестная операция\");}\\n }\\n}";
+  return "Калькулятор Python (ввод: 2 + 3):\\ntry:\\n a, op, b = input('Пример: ').split()\\n a, b = float(a), float(b)\\n if op == '+': print(a+b)\\n elif op == '-': print(a-b)\\n elif op == '*': print(a*b)\\n elif op == '/': print(a/b)\\n else: print('Неизвестная операция')\\nexcept (ValueError, ZeroDivisionError):\\n print('Ошибка ввода или деление на ноль')";
+ }
  boolean isSmallTalk(String s){
   String q=s.toLowerCase(java.util.Locale.ROOT).replace('ё','е').trim()
    .replaceAll("[!?,.]+$","").replaceAll("\\s+"," ");
