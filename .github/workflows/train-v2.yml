@@ -1,13 +1,10 @@
 name: Train VladAI v2
 concurrency:
   group: vladai-v2-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 on:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/train-v2.yml']
   schedule:
-    - cron: '0 20 * * *'
+    - cron: '17 */6 * * *'
   workflow_dispatch:
     inputs:
       steps:
