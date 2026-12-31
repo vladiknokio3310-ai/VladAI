@@ -74,22 +74,23 @@ public class MainActivity extends Activity {
     if(answer==null)answer=learned.find(question);
     if(answer==null)answer=concepts.find(question);
     if(answer==null)answer=knowledge.search(question);
-    // A configured provider is used only after local lookup fails.
+    // Prefer a configured main model for questions not answered by local knowledge.
+    String providerError=null;
     if(answer==null && team.hasConfiguredProvider()){
-     try{answer=team.askBest(question);}catch(Exception e){answer="Ошибка подключённой модели: "+e.getMessage();}
+     try{answer=team.askBest(question);}catch(Exception e){providerError=e.getMessage();}
     }
-    if(answer==null)answer=new Reasoning(learned,knowledge,facts,answers).respond(question);
-    // Use the local language model only when its weights are present.
-    if(answer==null||answer.startsWith("Пока не знаю достоверного ответа")){
+    if(answer==null){
      try{
       VladLM2 model=languageModelV2;
       if(model==null){model=new VladLM2(getApplicationContext());languageModelV2=model;}
-      String generated=model.generate("Ты: "+question+"\nVladAI:",120,0.7f,40);
+      String generated=model.generate("Ты: "+question+"\\nVladAI:",120,0.7f,40);
       if(generated!=null&&!generated.trim().isEmpty())answer="Локальная модель (экспериментально): "+generated.trim();
      }catch(Exception unavailable){
-      answer="Локальная модель недоступна: "+unavailable.getMessage()+". Нужна сборка APK с весами vladlm2.bin.";
+      if(providerError==null)providerError="Локальная модель недоступна: "+unavailable.getMessage();
      }
     }
+    if(answer==null)answer=new Reasoning(learned,knowledge,facts,answers).respond(question);
+    if(providerError!=null)answer=answer+"\\n\\nДиагностика: "+providerError;
    }catch(Exception e){
     answer="Не удалось получить ответ: "+e.getMessage();
    }
