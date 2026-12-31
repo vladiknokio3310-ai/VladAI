@@ -6,7 +6,35 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
-from datasets import load_dataset
+import time
+import urllib.parse
+import urllib.request
+
+def rows(lang):
+    offset = 0
+    while True:
+        params = urllib.parse.urlencode(dict(dataset="wikimedia/wikipedia",
+            config="20231101." + lang, split="train", offset=offset, length=100))
+        url = "https://datasets-server.huggingface.co/rows?" + params
+        for attempt in range(5):
+            try:
+                req = urllib.request.Request(url, headers={"User-Agent": "VladAI-corpus/1.0"})
+                with urllib.request.urlopen(req, timeout=90) as response:
+                    page = json.load(response)
+                break
+            except Exception:
+                if attempt == 4:
+                    raise
+                time.sleep(2 ** attempt)
+        items = page.get("rows", [])
+        if not items:
+            return
+        for item in items:
+            yield item["row"]
+        offset += len(items)
+        if offset >= page.get("num_rows_total", offset + 1):
+            return
+
 
 def main():
     p = argparse.ArgumentParser()
@@ -24,7 +52,7 @@ def main():
     counts = {"train": 0, "valid": 0}
     with (out/"train.txt").open("w", encoding="utf-8") as train, (out/"valid.txt").open("w", encoding="utf-8") as valid, (out/"sources.jsonl").open("w", encoding="utf-8") as sources:
         for lang in a.languages:
-            ds = load_dataset("wikimedia/wikipedia", "20231101."+lang, split="train", streaming=True)
+            ds = rows(lang)
             total = 0
             for row in ds:
                 text = " ".join(str(row.get("text", "")).split())
