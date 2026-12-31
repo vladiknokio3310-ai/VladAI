@@ -16,16 +16,23 @@ def rows(lang):
         params = urllib.parse.urlencode(dict(dataset="wikimedia/wikipedia",
             config="20231101." + lang, split="train", offset=offset, length=100))
         url = "https://datasets-server.huggingface.co/rows?" + params
-        for attempt in range(5):
+        for attempt in range(8):
             try:
                 req = urllib.request.Request(url, headers={"User-Agent": "VladAI-corpus/1.0"})
                 with urllib.request.urlopen(req, timeout=90) as response:
                     page = json.load(response)
                 break
             except Exception:
-                if attempt == 4:
+                if attempt == 7:
                     raise
-                time.sleep(2 ** attempt)
+                delay = min(60, 2 ** attempt)
+                retry_after = getattr(__import__('sys').exc_info()[1], 'headers', None)
+                if retry_after:
+                    try:
+                        delay = min(120, max(delay, int(retry_after.get('Retry-After', 0))))
+                    except (ValueError, TypeError):
+                        pass
+                time.sleep(delay)
         items = page.get("rows", [])
         if not items:
             return
