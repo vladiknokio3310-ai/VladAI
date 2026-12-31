@@ -26,6 +26,13 @@ jobs:
         run: |
           pip install numpy
           pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Prepare real Wikipedia training corpus
+        run: |
+          pip install 'datasets>=2.18,<4'
+          python model/v6/prepare_wikipedia.py --out /tmp/vladai-wiki --chars 20000000 --languages ru en
+          cp /tmp/vladai-wiki/train.txt model/v2/data/train.txt
+          cp /tmp/vladai-wiki/valid.txt model/v2/data/valid.txt
+          cp /tmp/vladai-wiki/sources.jsonl model/v2/data/sources.jsonl
       - name: Validate training corpus and prevent data leakage
         run: python model/v2/check_dataset.py --train model/v2/data/train.txt --valid model/v2/data/valid.txt --context 128
       - name: Test BPE tokenizer
