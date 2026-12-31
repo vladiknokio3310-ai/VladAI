@@ -31,7 +31,10 @@ jobs:
           pip install torch --index-url https://download.pytorch.org/whl/cpu
       - name: Prepare real Wikipedia training corpus
         run: |
-          python model/v6/prepare_wikipedia.py --out /tmp/vladai-wiki --chars 20000000 --languages ru en
+          # Grow the corpus gradually while bounding CI time and API usage.
+          CORPUS_CHARS=$(python -c 'import os; print(min(100000000, 20000000 + 5000000 * int(os.environ["GITHUB_RUN_NUMBER"])))')
+          echo "Target characters per language: $CORPUS_CHARS"
+          python model/v6/prepare_wikipedia.py --out /tmp/vladai-wiki --chars "$CORPUS_CHARS" --languages ru en
           cp /tmp/vladai-wiki/train.txt model/v2/data/train.txt
           cp /tmp/vladai-wiki/valid.txt model/v2/data/valid.txt
           cp /tmp/vladai-wiki/sources.jsonl model/v2/data/sources.jsonl
