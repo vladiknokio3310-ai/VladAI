@@ -133,8 +133,10 @@ public class MainActivity extends Activity {
   boolean calculator=q.contains("калькулятор")||q.contains("канкулятор")||q.contains("калькулятр");
   if(!calculator && q.trim().matches("(питон|python|java|питоне|джава|на питоне|на python|на java|на джаве)")){
    String[] lines=log.split("\\n");
+   boolean skippedCurrent=false;
    for(int i=lines.length-1;i>=0;i--){
     if(lines[i].startsWith("Ты: ")){
+     if(!skippedCurrent){skippedCurrent=true;continue;}
      String previous=lines[i].substring(4).toLowerCase(java.util.Locale.ROOT);
      calculator=previous.contains("калькулятор")||previous.contains("канкулятор");
      break;
