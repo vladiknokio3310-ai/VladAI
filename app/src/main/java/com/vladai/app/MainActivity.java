@@ -68,6 +68,7 @@ public class MainActivity extends Activity {
    try{
     // Offline-first: ordinary chat never sends messages to external providers.
     answer=offlineTask(question);
+    if(answer==null && isSmallTalk(question))answer=smallTalkReply(question);
     if(answer==null)answer=LocalMath.solve(question);
     if(answer==null)answer=facts.get(question);
     if(answer==null)answer=answers.match(question);
@@ -84,7 +85,7 @@ public class MainActivity extends Activity {
       VladLM2 model=languageModelV2;
       if(model==null){model=new VladLM2(getApplicationContext());languageModelV2=model;}
       String generated=model.generate("Ты: "+question+"\nVladAI:",120,0.7f,40);
-      if(generated!=null&&!generated.trim().isEmpty())answer="Локальная модель (экспериментально): "+generated.trim();
+      if(generated!=null && generated.codePoints().filter(c->Character.isLetter(c)).count()>=3 && !generated.contains("\uFFFD"))answer="Локальная модель (экспериментально): "+generated.trim();
      }catch(Exception unavailable){
       if(providerError==null)providerError="Локальная модель недоступна: "+unavailable.getMessage();
      }
@@ -137,7 +138,7 @@ public class MainActivity extends Activity {
   String q=question.toLowerCase(java.util.Locale.ROOT).replace('ё','е');
   boolean calculator=q.contains("калькулятор")||q.contains("канкулятор")||q.contains("калькулятр");
   if(!calculator && q.trim().matches("(питон|python|java|питоне|джава|на питоне|на python|на java|на джаве)")){
-   String[] lines=log.split("\\n");
+   String[] lines=log.split("\n");
    boolean skippedCurrent=false;
    for(int i=lines.length-1;i>=0;i--){
     if(lines[i].startsWith("Ты: ")){
@@ -149,8 +150,17 @@ public class MainActivity extends Activity {
    }
   }
   if(!calculator || !(q.contains("скрипт")||q.contains("сделай")||q.contains("напиши")||q.contains("код")||q.trim().matches("(калькулятор|канкулятор|калькулятр|питон|python|java|питоне|джава|на питоне|на python|на java|на джаве)")))return null;
-  if(q.contains("java")||q.contains("джава"))return "Калькулятор Java (Main.java):\\npublic class Main {\\n public static void main(String[] args) {\\n  java.util.Scanner s = new java.util.Scanner(System.in);\\n  double a=s.nextDouble(); String op=s.next(); double b=s.nextDouble();\\n  switch(op){case \"+\": System.out.println(a+b); break; case \"-\": System.out.println(a-b); break; case \"*\": System.out.println(a*b); break; case \"/\": System.out.println(b==0?\"Деление на ноль\":Double.toString(a/b)); break; default: System.out.println(\"Неизвестная операция\");}\\n }\\n}";
-  return "Калькулятор Python (ввод: 2 + 3):\\ntry:\\n a, op, b = input('Пример: ').split()\\n a, b = float(a), float(b)\\n if op == '+': print(a+b)\\n elif op == '-': print(a-b)\\n elif op == '*': print(a*b)\\n elif op == '/': print(a/b)\\n else: print('Неизвестная операция')\\nexcept (ValueError, ZeroDivisionError):\\n print('Ошибка ввода или деление на ноль')";
+  if(q.contains("java")||q.contains("джава"))return "Калькулятор Java (Main.java):\npublic class Main {\n public static void main(String[] args) {\n  java.util.Scanner s = new java.util.Scanner(System.in);\n  double a=s.nextDouble(); String op=s.next(); double b=s.nextDouble();\n  switch(op){case \"+\": System.out.println(a+b); break; case \"-\": System.out.println(a-b); break; case \"*\": System.out.println(a*b); break; case \"/\": System.out.println(b==0?\"Деление на ноль\":Double.toString(a/b)); break; default: System.out.println(\"Неизвестная операция\");}\n }\n}";
+  return "Калькулятор Python (ввод: 2 + 3):\ntry:\n a, op, b = input('Пример: ').split()\n a, b = float(a), float(b)\n if op == '+': print(a+b)\n elif op == '-': print(a-b)\n elif op == '*': print(a*b)\n elif op == '/': print(a/b)\n else: print('Неизвестная операция')\nexcept (ValueError, ZeroDivisionError):\n print('Ошибка ввода или деление на ноль')";
+ }
+ String smallTalkReply(String s){
+  String q=s.toLowerCase(java.util.Locale.ROOT).replace('ё','е').trim();
+  if(q.startsWith("как дела")||q.startsWith("как ты"))return "Я на связи. Чем помочь?";
+  if(q.startsWith("спасибо")||q.startsWith("благодарю"))return "Пожалуйста!";
+  if(q.startsWith("пока")||q.startsWith("до свидания"))return "До встречи!";
+  if(q.startsWith("кто ты")||q.startsWith("ты кто")||q.startsWith("как тебя зовут"))return "Я VladAI, экспериментальный ассистент.";
+  if(q.startsWith("что ты умеешь")||q.startsWith("чем можешь помочь"))return "Могу выполнять простые локальные задачи. Для сложных вопросов нужна обученная модель или подключённый ИИ.";
+  return "Привет! Чем помочь?";
  }
  boolean isSmallTalk(String s){
   String q=s.toLowerCase(java.util.Locale.ROOT).replace('ё','е').trim()
