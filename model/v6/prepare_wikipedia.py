@@ -81,3 +81,5 @@ def main():
     print("Retain sources.jsonl for attribution. Check dataset license before distribution.")
 if __name__ == "__main__":
     main()
+
+# Training window: bounded corpus for the 72-hour CPU experiment.
