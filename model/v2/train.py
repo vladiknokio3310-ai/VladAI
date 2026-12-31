@@ -119,12 +119,12 @@ def main():
     optimizer=torch.optim.AdamW(model.parameters(),lr=a.lr,weight_decay=.1,betas=(.9,.95))
     out=Path(a.out);out.parent.mkdir(parents=True,exist_ok=True)
     last_path=out.with_suffix(".last.pt")
-    start_step=0;best=float("inf")
+    start_step=0;best=float("inf");stale=0;patience=5
     if a.resume and last_path.exists():
         previous=torch.load(last_path,map_location="cpu",weights_only=True)
         if previous["config"]!=cfg:raise ValueError("resume config differs from checkpoint")
         model.load_state_dict(previous["state"]);optimizer.load_state_dict(previous["optimizer"])
-        start_step=int(previous["step"]);best=float(previous.get("best_val",float("inf")))
+        start_step=int(previous["step"]);best=float(previous.get("best_val",float("inf")));stale=int(previous.get("stale",0))
         print("Resuming from step",start_step,"best validation",best,flush=True)
     # Prefer BF16 on supported CUDA hardware; CPU remains FP32.
     precision=a.precision
@@ -142,8 +142,9 @@ def main():
     if start_step>=a.steps:
         print("Checkpoint already reached target; nothing to train",flush=True)
         return
-    stale=0
-    patience=5
+    if stale>=patience:
+        print("Early stopping: persistent validation patience exhausted; manual intervention required",flush=True)
+        return
     if device=="cuda": torch.cuda.synchronize()
     window_start=time.perf_counter(); window_step=start_step
     for step in range(start_step+1,a.steps+1):
@@ -174,7 +175,7 @@ def main():
             if val<best:
                 best=val
                 torch.save({"config":cfg,"state":model.state_dict(),"step":step,"best_val":best,"tokenizer":a.tokenizer,"tokenizer_sha256":digest},out)
-            torch.save({"config":cfg,"state":model.state_dict(),"optimizer":optimizer.state_dict(),"step":step,"best_val":best,"tokenizer_sha256":digest},last_path)
+            torch.save({"config":cfg,"state":model.state_dict(),"optimizer":optimizer.state_dict(),"step":step,"best_val":best,"stale":stale,"tokenizer_sha256":digest},last_path)
             with metrics.open("a",encoding="utf-8") as f:f.write(json.dumps(row)+"\n")
             print(json.dumps(row),flush=True)
             if device=="cuda": torch.cuda.synchronize()
