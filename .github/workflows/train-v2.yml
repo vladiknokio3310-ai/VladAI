@@ -4,7 +4,7 @@ concurrency:
   cancel-in-progress: false
 on:
   schedule:
-    - cron: '17 */6 * * *'
+    - cron: '17 */3 * * *'
   workflow_dispatch:
     inputs:
       steps:
@@ -46,9 +46,9 @@ jobs:
             model/v2/checkpoint.metrics.jsonl
             model/v2/tokenizer.json
             model/v2/data/sources.jsonl
-          key: vladai-v6-w192-l6-${{ hashFiles('model/v2/data/*.txt', 'model/v2/train.py', 'model/v2/tokenizer.py', 'model/v6/train_qat.py', 'model/v6/export.py', 'model/v6/verify_export.py', 'model/v6/compare_quality.py') }}-${{ github.run_id }}
+          key: vladai-v6-w192-l6-${{ github.run_id }}
           restore-keys: |
-            vladai-v6-w192-l6-${{ hashFiles('model/v2/data/*.txt', 'model/v2/train.py', 'model/v2/tokenizer.py', 'model/v6/train_qat.py', 'model/v6/export.py', 'model/v6/verify_export.py', 'model/v6/compare_quality.py') }}-
+            vladai-v6-w192-l6-
       - name: Train VLM6 QAT model (resume previous progress)
         env:
           REQUESTED_STEPS: ${{ inputs.steps }}
@@ -84,7 +84,7 @@ jobs:
             model/v2/checkpoint.metrics.jsonl
             model/v2/tokenizer.json
             model/v2/data/sources.jsonl
-          key: vladai-v6-w192-l6-${{ hashFiles('model/v2/data/*.txt', 'model/v2/train.py', 'model/v2/tokenizer.py', 'model/v6/train_qat.py', 'model/v6/export.py', 'model/v6/verify_export.py', 'model/v6/compare_quality.py') }}-${{ github.run_id }}
+          key: vladai-v6-w192-l6-${{ github.run_id }}
       - name: Preserve training checkpoint even if a later step fails
         if: always()
         uses: actions/upload-artifact@v4
