@@ -2,6 +2,9 @@ name: Build Android APK
 on:
   push:
   workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -20,6 +23,24 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - name: Restore latest trained VLM6 model when available
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          id=$(gh api "repos/$GH_REPO/actions/artifacts?per_page=100" --jq '[.artifacts[] | select(.name == "VladAI-VLM6-training" and .expired == false)] | sort_by(.created_at) | reverse | .[0].workflow_run.id // empty')
+          if [ -z "$id" ]; then
+            echo "::warning::No trained VLM6 artifact available; this APK has no local neural weights."
+            exit 0
+          fi
+          mkdir -p /tmp/vlm6 app/src/main/assets
+          gh run download "$id" -n VladAI-VLM6-training -D /tmp/vlm6
+          file=$(find /tmp/vlm6 -name vladlm2.bin -type f | head -n 1)
+          test -n "$file"
+          test "$(head -c 4 "$file")" = VLM6
+          cp "$file" app/src/main/assets/vladlm2.bin
+          echo "Included trained VLM6 model from run $id"
       - run: gradle :app:assembleDebug
       - uses: actions/upload-artifact@v4
         with:
