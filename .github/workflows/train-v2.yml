@@ -3,6 +3,9 @@ concurrency:
   group: vladai-v2-${{ github.ref }}
   cancel-in-progress: false
 on:
+  push:
+    branches: [main]
+    paths: ['model/v6/prepare_wikipedia.py']
   schedule:
     - cron: '17 */3 * * *'
   workflow_dispatch:
@@ -28,7 +31,6 @@ jobs:
           pip install torch --index-url https://download.pytorch.org/whl/cpu
       - name: Prepare real Wikipedia training corpus
         run: |
-          pip install 'datasets>=2.18,<4'
           python model/v6/prepare_wikipedia.py --out /tmp/vladai-wiki --chars 20000000 --languages ru en
           cp /tmp/vladai-wiki/train.txt model/v2/data/train.txt
           cp /tmp/vladai-wiki/valid.txt model/v2/data/valid.txt
