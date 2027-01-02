@@ -94,7 +94,7 @@ jobs:
           fi
           python model/v6/train_qat.py --train model/v2/data/train.txt --valid model/v2/data/valid.txt --out model/v2/checkpoint.pt --tokenizer model/v2/tokenizer.json --steps "$TARGET_STEPS" "${RESUME_ARGS[@]}" --save-every 250 --width 192 --heads 6 --layers 6 --length 128 --batch 8 --dropout 0.15
       - name: Save resumable checkpoint cache
-        if: always()
+        if: success() && hashFiles('model/v2/checkpoint.last.pt') != ''
         uses: actions/cache/save@v4
         with:
           path: |
