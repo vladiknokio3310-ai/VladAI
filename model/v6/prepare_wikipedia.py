@@ -5,6 +5,7 @@ Wikipedia text is CC BY-SA; retain attribution and review dataset terms.
 import argparse
 import hashlib
 import json
+import re
 from pathlib import Path
 import time
 import urllib.parse
@@ -56,11 +57,32 @@ def main():
     if any((out / n).exists() for n in ["train.txt", "valid.txt", "sources.jsonl"]):
         raise SystemExit("Output already exists; choose a new directory")
     seen = set()
+    postings = {}
+    signatures = []
+    def duplicate(text):
+        words = re.findall(r"\w+", text.lower())
+        if len(words) < 40:
+            return False
+        grams = {hashlib.blake2b(" ".join(words[i:i+5]).encode(), digest_size=8).digest()
+                 for i in range(0, len(words)-4, 8)}
+        candidates = set()
+        for gram in grams:
+            candidates.update(postings.get(gram, ()))
+        for idx in candidates:
+            other = signatures[idx]
+            if len(grams & other) / max(1, len(grams | other)) >= 0.85:
+                return True
+        idx = len(signatures)
+        signatures.append(grams)
+        for gram in grams:
+            postings.setdefault(gram, []).append(idx)
+        return False
     counts = {"train": 0, "valid": 0}
     with (out/"train.txt").open("w", encoding="utf-8") as train, (out/"valid.txt").open("w", encoding="utf-8") as valid, (out/"sources.jsonl").open("w", encoding="utf-8") as sources:
         for lang in a.languages:
             ds = rows(lang)
             total = 0
+            duplicates = 0
             for row in ds:
                 text = " ".join(str(row.get("text", "")).split())
                 if len(text) < 200:
@@ -69,6 +91,9 @@ def main():
                 if digest in seen:
                     continue
                 seen.add(digest)
+                if duplicate(text):
+                    duplicates += 1
+                    continue
                 split = "valid" if int(digest[:8], 16) % 10 == 0 else "train"
                 (valid if split == "valid" else train).write(text + "\n")
                 sources.write(json.dumps({"language":lang,"split":split,"sha256":digest,"title":row.get("title"),"url":row.get("url"),"id":row.get("id"),"source":"wikimedia/wikipedia:20231101."+lang,"license":"CC BY-SA (see source page)"}, ensure_ascii=False)+"\n")
@@ -76,7 +101,7 @@ def main():
                 total += len(text)
                 if total >= a.chars:
                     break
-            print(lang, "characters", total, flush=True)
+            print(lang, "characters", total, "near_duplicates_removed", duplicates, flush=True)
     print(json.dumps(counts), flush=True)
     print("Retain sources.jsonl for attribution. Check dataset license before distribution.")
 if __name__ == "__main__":
