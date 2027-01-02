@@ -72,6 +72,12 @@ def evaluate(model,data,length,batch,device,rounds=8):
             losses.append(F.cross_entropy(model(x).reshape(-1,model.lm_head.out_features),y.reshape(-1)).item())
     model.train();return sum(losses)/len(losses)
 
+def atomic_save(value, path):
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    torch.save(value, tmp)
+    tmp.replace(path)
+
+
 def main():
     p=argparse.ArgumentParser()
     p.add_argument("--train",default="model/v2/data/train.txt");p.add_argument("--valid",default="model/v2/data/valid.txt")
@@ -160,14 +166,18 @@ def main():
             loss_sum+=loss.detach()
             scaler.scale(loss/a.accumulation).backward()
         loss=loss_sum/a.accumulation
+        if not torch.isfinite(loss).item():
+            raise RuntimeError(f"Non-finite training loss at step {step}; checkpoint preserved")
         scaler.unscale_(optimizer)
-        torch.nn.utils.clip_grad_norm_(model.parameters(),1.0)
+        torch.nn.utils.clip_grad_norm_(model.parameters(),1.0,error_if_nonfinite=True)
         scaler.step(optimizer);scaler.update()
         if step%a.save_every==0 or step==a.steps:
             if device=="cuda": torch.cuda.synchronize()
             elapsed=max(time.perf_counter()-window_start,1e-9)
             tokens_per_sec=(step-window_step)*a.batch*a.length*a.accumulation/elapsed
             val=evaluate(model,valid,a.length,a.batch,device)
+            if not math.isfinite(val):
+                raise RuntimeError(f"Non-finite validation loss at step {step}; checkpoint preserved")
             row={"tokens_per_sec":round(tokens_per_sec,1),"precision":precision,"step":step,"train_loss":float(loss.item()),"val_loss":val,"perplexity":math.exp(min(val,20)),"lr":lr,"best":val<best}
             if val<best-0.01:
                 stale=0
@@ -175,8 +185,8 @@ def main():
                 stale+=1
             if val<best:
                 best=val
-                torch.save({"config":cfg,"state":model.state_dict(),"step":step,"best_val":best,"tokenizer":a.tokenizer,"tokenizer_sha256":digest},out)
-            torch.save({"config":cfg,"state":model.state_dict(),"optimizer":optimizer.state_dict(),"step":step,"best_val":best,"stale":stale,"tokenizer_sha256":digest},last_path)
+                atomic_save({"config":cfg,"state":model.state_dict(),"step":step,"best_val":best,"tokenizer":a.tokenizer,"tokenizer_sha256":digest},out)
+            atomic_save({"config":cfg,"state":model.state_dict(),"optimizer":optimizer.state_dict(),"step":step,"best_val":best,"stale":stale,"tokenizer_sha256":digest},last_path)
             with metrics.open("a",encoding="utf-8") as f:f.write(json.dumps(row)+"\n")
             print(json.dumps(row),flush=True)
             if device=="cuda": torch.cuda.synchronize()
