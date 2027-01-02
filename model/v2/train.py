@@ -148,7 +148,8 @@ def main():
     if device=="cuda": torch.cuda.synchronize()
     window_start=time.perf_counter(); window_step=start_step
     for step in range(start_step+1,a.steps+1):
-        lr=a.lr*min(step/200,1.0)*0.5*(1+math.cos(math.pi*step/a.steps))
+        # Global schedule across resumed CI runs.
+        lr=a.lr*min(step/200,1.0)*max(0.1, 0.5*(1+math.cos(math.pi*min(step/50000,1.0))))
         for group in optimizer.param_groups:group["lr"]=lr
         optimizer.zero_grad(set_to_none=True)
         loss_sum=torch.zeros((),device=device)
