@@ -56,19 +56,19 @@ def encode_file(path,tok):
     return torch.tensor(ids,dtype=torch.long)
 
 def batches(data,length,batch,device):
-    starts=torch.randint(0,len(data)-length-1,(batch,))
-    x=torch.stack([data[i:i+length] for i in starts]).to(device)
-    y=torch.stack([data[i+1:i+length+1] for i in starts]).to(device)
-    return x,y
+    starts=torch.randint(0,len(data)-length,(batch,))
+    offsets=torch.arange(length+1)
+    tokens=data[starts[:,None]+offsets[None,:]].to(device)
+    return tokens[:,:-1],tokens[:,1:]
 
 def evaluate(model,data,length,batch,device,rounds=8):
     model.eval();losses=[]
     generator=torch.Generator().manual_seed(12345)
     with torch.no_grad():
         for _ in range(rounds):
-            starts=torch.randint(0,len(data)-length-1,(batch,),generator=generator)
-            x=torch.stack([data[i:i+length] for i in starts]).to(device)
-            y=torch.stack([data[i+1:i+length+1] for i in starts]).to(device)
+            starts=torch.randint(0,len(data)-length,(batch,),generator=generator)
+            tokens=data[starts[:,None]+torch.arange(length+1)[None,:]].to(device)
+            x,y=tokens[:,:-1],tokens[:,1:]
             losses.append(F.cross_entropy(model(x).reshape(-1,model.lm_head.out_features),y.reshape(-1)).item())
     model.train();return sum(losses)/len(losses)
 
