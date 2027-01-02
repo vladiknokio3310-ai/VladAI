@@ -69,7 +69,7 @@ def main():
                 if digest in seen:
                     continue
                 seen.add(digest)
-                split = "valid" if int(digest[:8], 16) % 50 == 0 else "train"
+                split = "valid" if int(digest[:8], 16) % 10 == 0 else "train"
                 (valid if split == "valid" else train).write(text + "\n")
                 sources.write(json.dumps({"language":lang,"split":split,"sha256":digest,"title":row.get("title"),"url":row.get("url"),"id":row.get("id"),"source":"wikimedia/wikipedia:20231101."+lang,"license":"CC BY-SA (see source page)"}, ensure_ascii=False)+"\n")
                 counts[split] += 1
