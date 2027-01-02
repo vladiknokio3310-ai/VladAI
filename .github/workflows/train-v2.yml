@@ -43,19 +43,6 @@ jobs:
         run: |
           pip install numpy
           pip install torch --index-url https://download.pytorch.org/whl/cpu
-      - name: Prepare real Wikipedia training corpus
-        run: |
-          # Grow the corpus gradually while bounding CI time and API usage.
-          CORPUS_CHARS=5000000
-          echo "Target characters per language: $CORPUS_CHARS"
-          python model/v6/prepare_wikipedia.py --out /tmp/vladai-wiki --chars "$CORPUS_CHARS" --languages ru en
-          cp /tmp/vladai-wiki/train.txt model/v2/data/train.txt
-          cp /tmp/vladai-wiki/valid.txt model/v2/data/valid.txt
-          cp /tmp/vladai-wiki/sources.jsonl model/v2/data/sources.jsonl
-      - name: Validate training corpus and prevent data leakage
-        run: python model/v2/check_dataset.py --train model/v2/data/train.txt --valid model/v2/data/valid.txt --context 128
-      - name: Test BPE tokenizer
-        run: python model/v2/test_tokenizer.py
       - name: Restore previous training checkpoint
         uses: actions/cache/restore@v4
         with:
@@ -68,6 +55,27 @@ jobs:
           key: vladai-v6-w192-l6-${{ github.run_id }}
           restore-keys: |
             vladai-v6-w192-l6-
+      - name: Prepare real Wikipedia training corpus
+        run: |
+          # Grow the corpus gradually while bounding CI time and API usage.
+          CORPUS_CHARS=$(python - <<'PY'
+          from pathlib import Path
+          import torch
+          p = Path("model/v2/checkpoint.last.pt")
+          step = int(torch.load(p, map_location="cpu", weights_only=True)["step"]) if p.exists() else 0
+          # Stable prefix of each language; add 1M characters per 1000 steps.
+          print(min(15000000, 5000000 + (step // 1000) * 1000000))
+          PY
+          )
+          echo "Target characters per language: $CORPUS_CHARS"
+          python model/v6/prepare_wikipedia.py --out /tmp/vladai-wiki --chars "$CORPUS_CHARS" --languages ru en
+          cp /tmp/vladai-wiki/train.txt model/v2/data/train.txt
+          cp /tmp/vladai-wiki/valid.txt model/v2/data/valid.txt
+          cp /tmp/vladai-wiki/sources.jsonl model/v2/data/sources.jsonl
+      - name: Validate training corpus and prevent data leakage
+        run: python model/v2/check_dataset.py --train model/v2/data/train.txt --valid model/v2/data/valid.txt --context 128
+      - name: Test BPE tokenizer
+        run: python model/v2/test_tokenizer.py
       - name: Train VLM6 QAT model (resume previous progress)
         env:
           REQUESTED_STEPS: ${{ inputs.steps }}
